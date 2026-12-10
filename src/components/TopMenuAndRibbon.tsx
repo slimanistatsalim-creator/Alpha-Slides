@@ -18,6 +18,7 @@ import {
   Code2,
   Coffee,
   Columns2,
+  Command,
   Contrast,
   Copy,
   Disc,
@@ -77,6 +78,7 @@ import {
   Scissors,
   Search,
   Shapes,
+  ShieldCheck,
   Sigma,
   SlidersHorizontal,
   Smile,
@@ -199,6 +201,7 @@ interface TopMenuAndRibbonProps {
   showCanvaDrawer: boolean;
   showProperties: boolean;
   showAnimationPane: boolean;
+  showLayersPane: boolean;
   ribbonCollapsed: boolean;
   hasSelection: boolean;
   selectedElement: SlideElement | null;
@@ -225,6 +228,13 @@ interface TopMenuAndRibbonProps {
   onToggleCanvaDrawer: () => void;
   onToggleProperties: () => void;
   onToggleAnimationPane: () => void;
+  onToggleLayersPane: () => void;
+  onOpenCommandPalette: () => void;
+  onOpenDeckAudit: () => void;
+  onOpenSmartRemix: () => void;
+  onOpenDeckInsights: () => void;
+  onOpenStyleSync: () => void;
+  onOpenStoryboard: () => void;
   onToggleRibbon: () => void;
   onToggleGrid: () => void;
   onToggleRulers: () => void;
@@ -443,6 +453,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
     | 'draw_add_pen'
     | 'draw_help'
     | 'showmaster_config'
+    | 'studio_tools'
     | null
   >(null);
   const [applyBgAllFlag, setApplyBgAllFlag] = useState(false);
@@ -479,24 +490,24 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
   return (
     <header className="bg-white dark:bg-slate-900 select-none shrink-0 relative z-30">
       {/* Row 1: Brand, Document Title & Global Actions */}
-      <div className="flex items-center justify-between gap-4 px-4 py-2">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className="flex items-center justify-between gap-3 px-4 py-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           <button
             onClick={props.onOpenBrandModal}
-            className="inline-flex items-center rounded-xl px-1.5 py-0.5 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors text-left"
+            className="inline-flex items-center rounded-xl px-1.5 py-0.5 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors text-left shrink-0"
             title="About Alpha Slides — Developed by Slimani Salim"
           >
             <AlphaSlidesLogo size={28} showWordmark showDeveloperCredit />
           </button>
-          <span className="text-[#737373]/40 dark:text-slate-700 shrink-0">/</span>
+          <span className="hidden sm:inline text-[#737373]/40 dark:text-slate-700 shrink-0">/</span>
           <input
             type="text"
             value={presentation.title}
             onChange={(e) => props.onUpdateTitle(e.target.value)}
             aria-label="Presentation Title"
-            className="text-[13px] font-medium text-[#1f1f1f] dark:text-slate-200 bg-transparent hover:bg-[#f2f0f0] dark:hover:bg-slate-800 focus:bg-[#f2f0f0] dark:focus:bg-slate-800 px-3 py-1.5 rounded-full outline-none w-full max-w-[240px] min-w-0 truncate transition-colors"
+            className="text-[13px] font-medium text-[#1f1f1f] dark:text-slate-200 bg-transparent hover:bg-[#f2f0f0] dark:hover:bg-slate-800 focus:bg-[#f2f0f0] dark:focus:bg-slate-800 px-2.5 py-1.5 rounded-full outline-none w-full max-w-[200px] min-w-[60px] truncate transition-colors"
           />
-          <span className="hidden xl:inline text-[12px] text-[#737373] dark:text-slate-500 whitespace-nowrap shrink-0">
+          <span className="hidden 2xl:inline text-[12px] text-[#737373] dark:text-slate-500 whitespace-nowrap shrink-0">
             {isSaving ? 'Saving...' : lastSavedText}
           </span>
         </div>
@@ -526,15 +537,135 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
             <Save className="w-4 h-4" />
           </button>
           <button
-            onClick={props.onOpenRustModal}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 text-[13px] font-medium rounded-full text-[#0b57d0] dark:text-sky-400 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
-            title="Inspect Native Rust / Cargo Crate"
+            onClick={props.onOpenCommandPalette}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 text-[13px] font-medium rounded-full bg-[#f2f0f0] text-black dark:bg-slate-800 dark:text-slate-200 hover:bg-[#e7e4e4] dark:hover:bg-slate-700 whitespace-nowrap shrink-0 transition-colors"
+            title="Command Palette (Ctrl+K / Cmd+K)"
           >
-            <Code2 className="w-3.5 h-3.5" /> Rust Core
+            <Command className="w-3.5 h-3.5 text-[#0b57d0]" />
+            <span>Search</span>
+            <kbd className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-900 text-[10px] font-mono text-slate-500 border border-slate-200 dark:border-slate-700">
+              ⌘K
+            </kbd>
           </button>
+
+          {/* Consolidated Studio Pro Tools Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() =>
+                setOpenMenu((m) => (m === 'studio_tools' ? null : 'studio_tools'))
+              }
+              className={`inline-flex items-center gap-1.5 px-3 h-9 text-[13px] font-medium rounded-full whitespace-nowrap shrink-0 transition-colors ${
+                openMenu === 'studio_tools'
+                  ? 'bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950'
+                  : 'bg-[#f2f0f0] text-black dark:bg-slate-800 dark:text-slate-200 hover:bg-[#e7e4e4] dark:hover:bg-slate-700'
+              }`}
+              title="Pro Tools: Remix, Brand Sync, Storyboard, Pacing Insights, Deck Audit, Layers"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#0b57d0]" />
+              <span className="hidden md:inline">Pro Tools</span>
+              <ChevronDown className="w-3 h-3" />
+            </button>
+
+            {openMenu === 'studio_tools' && (
+              <div className="absolute right-0 top-10 w-64 rounded-2xl bg-white dark:bg-slate-900 elevation-float border border-slate-200 dark:border-slate-800 p-1.5 z-50 text-xs space-y-0.5">
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenSmartRemix();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <LayoutTemplate className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Smart Layout Remix</div>
+                    <div className="text-[10px] text-slate-500">6 live slide recompositions</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenStyleSync();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Palette className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Brand Color &amp; Font Sync</div>
+                    <div className="text-[10px] text-slate-500">Swap palette &amp; fonts deck-wide</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenStoryboard();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Film className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Visual Storyboard &amp; Script</div>
+                    <div className="text-[10px] text-slate-500">Notes, timing &amp; Markdown export</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenDeckInsights();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <BarChart3 className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Pacing Analytics &amp; Snapshots</div>
+                    <div className="text-[10px] text-slate-500">Speaking WPM &amp; version history</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenDeckAudit();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div>
+                    <div className="font-medium">Deck Health Inspector</div>
+                    <div className="text-[10px] text-slate-500">Contrast, RTL &amp; auto-fix audit</div>
+                  </div>
+                </button>
+                <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onToggleLayersPane();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-slate-500" />
+                    <span className="font-medium">Layers Stack Pane</span>
+                  </span>
+                  {props.showLayersPane && (
+                    <span className="text-[10px] font-semibold text-[#0b57d0]">Open</span>
+                  )}
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenRustModal();
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-700 dark:text-slate-300"
+                >
+                  <Code2 className="w-4 h-4 text-[#0b57d0]" />
+                  <span className="font-medium">Rust Core Architecture</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={props.onToggleCanvaDrawer}
-            className={`inline-flex items-center gap-1.5 px-3.5 h-9 text-[13px] font-medium rounded-full whitespace-nowrap shrink-0 transition-colors ${
+            className={`hidden xl:inline-flex items-center gap-1.5 px-3.5 h-9 text-[13px] font-medium rounded-full whitespace-nowrap shrink-0 transition-colors ${
               showCanvaDrawer
                 ? 'bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950'
                 : 'bg-[#f2f0f0] text-black dark:bg-slate-800 dark:text-slate-200 hover:bg-[#e7e4e4] dark:hover:bg-slate-700'
@@ -545,7 +676,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
           </button>
           <button
             onClick={props.onToggleProperties}
-            className={`inline-flex items-center gap-1.5 px-3.5 h-9 text-[13px] font-medium rounded-full whitespace-nowrap shrink-0 transition-colors ${
+            className={`hidden lg:inline-flex items-center gap-1.5 px-3.5 h-9 text-[13px] font-medium rounded-full whitespace-nowrap shrink-0 transition-colors ${
               showProperties
                 ? 'bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950'
                 : 'bg-[#f2f0f0] text-black dark:bg-slate-800 dark:text-slate-200 hover:bg-[#e7e4e4] dark:hover:bg-slate-700'
@@ -556,7 +687,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
           </button>
           <button
             onClick={() => props.onOpenHelpModal('guide')}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#444746] dark:text-slate-300 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#444746] dark:text-slate-300 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors shrink-0"
             title="Help & About (developed by slimani salim)"
             aria-label="Open Help Center"
           >
@@ -564,7 +695,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
           </button>
           <button
             onClick={props.onToggleDarkMode}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#444746] dark:text-slate-300 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#444746] dark:text-slate-300 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors shrink-0"
             title="Toggle Light / Dark Mode"
           >
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -2940,6 +3071,8 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
             <Divider />
 
             <RibbonBtn icon={<LayoutTemplate className="w-3.5 h-3.5" />} label="Templates" onClick={props.onOpenTemplatesModal} />
+            <RibbonBtn icon={<Sparkles className="w-3.5 h-3.5 text-[#0b57d0]" />} label="Smart Remix" onClick={props.onOpenSmartRemix} />
+            <RibbonBtn icon={<Palette className="w-3.5 h-3.5 text-[#0b57d0]" />} label="Brand Color Sync" onClick={props.onOpenStyleSync} />
             <RibbonBtn
               icon={<Ruler className="w-3.5 h-3.5" />}
               label={showRulers ? 'Rulers On' : 'Rulers'}
@@ -3992,6 +4125,27 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
               active={props.showNotes}
               onClick={props.onToggleNotes}
             />
+            <RibbonBtn
+              icon={<Layers className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Layers Pane"
+              active={props.showLayersPane}
+              onClick={props.onToggleLayersPane}
+            />
+            <RibbonBtn
+              icon={<ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />}
+              label="Deck Health"
+              onClick={props.onOpenDeckAudit}
+            />
+            <RibbonBtn
+              icon={<BarChart3 className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Insights & Snapshots"
+              onClick={props.onOpenDeckInsights}
+            />
+            <RibbonBtn
+              icon={<Film className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Storyboard & Script"
+              onClick={props.onOpenStoryboard}
+            />
 
             <Divider />
 
@@ -4449,6 +4603,16 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
               icon={<Keyboard className="w-3.5 h-3.5 text-[#0b57d0]" />}
               label="Keyboard Shortcuts"
               onClick={() => props.onOpenHelpModal('shortcuts')}
+            />
+            <RibbonBtn
+              icon={<Command className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Command Palette (⌘K)"
+              onClick={props.onOpenCommandPalette}
+            />
+            <RibbonBtn
+              icon={<ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />}
+              label="Deck Health Audit"
+              onClick={props.onOpenDeckAudit}
             />
             <RibbonBtn
               icon={<Sparkles className="w-3.5 h-3.5 text-violet-600" />}

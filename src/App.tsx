@@ -22,7 +22,14 @@ import { AlphaSlidesLogo } from './components/AlphaSlidesLogo';
 import { AnimationPane } from './components/AnimationPane';
 import { CanvaStudioDrawer } from './components/CanvaStudioDrawer';
 import { ChartDataEditorModal } from './components/ChartRenderer';
+import { CommandPaletteModal, PaletteCommand } from './components/CommandPaletteModal';
+import { DeckAuditModal } from './components/DeckAuditModal';
+import { DeckInsightsModal } from './components/DeckInsightsModal';
 import { HelpModal, HelpSection } from './components/HelpModal';
+import { LayerStackDrawer } from './components/LayerStackDrawer';
+import { SmartRemixModal } from './components/SmartRemixModal';
+import { StoryboardModal } from './components/StoryboardModal';
+import { StyleSyncModal } from './components/StyleSyncModal';
 import {
   ExportModal,
   ProjectsModal,
@@ -71,6 +78,7 @@ import {
   reorderElementAnimation,
 } from './core/animationEngine';
 import {
+  ADDIN_CATALOG,
   AddinId,
   buildAcademicThesisSlides,
   buildBilingualMirrorSlides,
@@ -107,6 +115,11 @@ import {
   DEFAULT_SHOWMASTER_CONFIG,
   ShowmasterConfig,
 } from './core/addinsEngine';
+import {
+  autoFixAllAuditIssues,
+  autoFixAuditIssue,
+  DeckAuditIssue,
+} from './core/deckAuditEngine';
 import {
   DEFAULT_DRAW_PENS,
   DrawPenPreset,
@@ -251,6 +264,13 @@ export default function App() {
   const [selectedInkIds, setSelectedInkIds] = useState<string[]>([]);
   const [showAddinsModal, setShowAddinsModal] = useState<boolean>(false);
   const [showDeckGeneratorModal, setShowDeckGeneratorModal] = useState<boolean>(false);
+  const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
+  const [showDeckAudit, setShowDeckAudit] = useState<boolean>(false);
+  const [showLayersPane, setShowLayersPane] = useState<boolean>(false);
+  const [showSmartRemix, setShowSmartRemix] = useState<boolean>(false);
+  const [showDeckInsights, setShowDeckInsights] = useState<boolean>(false);
+  const [showStyleSync, setShowStyleSync] = useState<boolean>(false);
+  const [showStoryboard, setShowStoryboard] = useState<boolean>(false);
   const [helpModalSection, setHelpModalSection] = useState<HelpSection | null>(null);
   const [installedAddinIds, setInstalledAddinIds] = useState<AddinId[]>(() => {
     try {
@@ -1007,6 +1027,12 @@ export default function App() {
       if (slideshowState.open) return;
       const tag = (e.target as HTMLElement)?.tagName;
       const isEditingInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((v) => !v);
+        return;
+      }
 
       if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'h')) {
         e.preventDefault();
@@ -2835,6 +2861,287 @@ export default function App() {
     skipTitleSlide: true,
   };
 
+  const handleMoveElementLayer = useCallback(
+    (id: string, dir: 'up' | 'down') => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) => {
+          if (s.id !== activeSlide.id) return s;
+          const ordered = [...s.elements].sort((a, b) => a.zIndex - b.zIndex);
+          const idx = ordered.findIndex((el) => el.id === id);
+          if (idx === -1) return s;
+          const swapIdx = dir === 'up' ? idx + 1 : idx - 1;
+          if (swapIdx < 0 || swapIdx >= ordered.length) return s;
+          const next = [...ordered];
+          const [item] = next.splice(idx, 1);
+          next.splice(swapIdx, 0, item);
+          const zMap = new Map(next.map((el, i) => [el.id, i + 1]));
+          return {
+            ...s,
+            elements: s.elements.map((el) => ({ ...el, zIndex: zMap.get(el.id) ?? el.zIndex })),
+          };
+        }),
+      }));
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const handleToggleElementLock = useCallback(
+    (id: string) => {
+      const target = activeSlide.elements.find((e) => e.id === id);
+      if (!target) return;
+      updateElement(id, { locked: !target.locked }, true);
+    },
+    [activeSlide.elements, updateElement]
+  );
+
+  const handleDuplicateSingleElement = useCallback(
+    (id: string) => {
+      const item = activeSlide.elements.find((e) => e.id === id);
+      if (!item) return;
+      const clone: SlideElement = {
+        ...JSON.parse(JSON.stringify(item)),
+        id: nextId(item.type.slice(0, 3)),
+        locked: false,
+        x: item.x + 20,
+        y: item.y + 20,
+        zIndex: activeSlide.elements.length + 1,
+      };
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id ? { ...s, elements: [...s.elements, clone] } : s
+        ),
+      }));
+      setSelectedIds([clone.id]);
+    },
+    [activeSlide.elements, activeSlide.id, commitPresentation]
+  );
+
+  const handleDeleteSingleElement = useCallback(
+    (id: string) => {
+      const item = activeSlide.elements.find((e) => e.id === id);
+      if (!item || item.locked) {
+        if (item?.locked) notify('Unlock this layer before deleting it.');
+        return;
+      }
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id
+            ? { ...s, elements: s.elements.filter((el) => el.id !== id) }
+            : s
+        ),
+      }));
+      setSelectedIds((prev) => prev.filter((sid) => sid !== id));
+    },
+    [activeSlide.elements, activeSlide.id, commitPresentation, notify]
+  );
+
+  const paletteCommands: PaletteCommand[] = useMemo(() => {
+    const ribbonCommands: PaletteCommand[] = (
+      [
+        ['home', 'Home Ribbon', 'Fonts, slides, shapes & alignment'],
+        ['insert', 'Insert Ribbon', 'Charts, tables, icons, WordArt & media'],
+        ['draw', 'Draw Ribbon', 'Freehand pens, highlighter, ruler & Ink-to-Math'],
+        ['design', 'Design Ribbon', 'Themes, color palettes, fonts & slide size'],
+        ['transitions', 'Transitions Ribbon', '18 slide transition effects & timing'],
+        ['animations', 'Animations Ribbon', 'Chained element animations & timeline'],
+        ['slideshow', 'Slideshow Ribbon', 'Fullscreen, Presenter View, Rehearsal & Record'],
+        ['view', 'View Ribbon', 'Outline, Sorter, Masters, RTL & Deck Macros'],
+        ['addins', 'Add-ins Ribbon', 'Installed add-ins & Deck Generators'],
+        ['help', 'Help Ribbon', 'Guides, shortcuts & credits'],
+        ['export', 'File & Export Ribbon', 'PPTX, PDF, PNG, JPEG, SVG & SQLite saves'],
+        ['ai', 'AI Studio Ribbon', 'Generate 1–35 slides & polish text'],
+      ] as [RibbonTab, string, string][]
+    ).map(([tabId, label, subtitle]) => ({
+      id: `ribbon_${tabId}`,
+      label,
+      subtitle,
+      category: 'Ribbon',
+      run: () => {
+        setActiveTab(tabId);
+        setRibbonCollapsed(false);
+        if (tabId === 'ai') setShowAiDrawer(true);
+      },
+    }));
+
+    const actionCommands: PaletteCommand[] = [
+      {
+        id: 'act_smart_remix',
+        label: 'Smart Layout Remix (Active Slide)',
+        subtitle: 'Preview and apply 6 instant architectural layouts keeping all content',
+        category: 'Action',
+        keywords: 'remix layout redesign split bento rtl auto',
+        run: () => setShowSmartRemix(true),
+      },
+      {
+        id: 'act_style_sync',
+        label: 'Brand Color & Typography Sync',
+        subtitle: 'Scan active deck colors & swap any color or font across all slides',
+        category: 'Action',
+        keywords: 'color replace swap brand font normalize theme sync',
+        run: () => setShowStyleSync(true),
+      },
+      {
+        id: 'act_storyboard',
+        label: 'Visual Storyboard & Speaker Script Studio',
+        subtitle: 'Edit titles, speaker notes, auto-timings & copy Markdown script',
+        category: 'Action',
+        keywords: 'storyboard notes script markdown sequence reorder',
+        run: () => setShowStoryboard(true),
+      },
+      {
+        id: 'act_deck_insights',
+        label: 'Deck Pacing Analytics & Snapshots',
+        subtitle: 'Speaking pace WPM timer, word budget & version snapshot time machine',
+        category: 'Action',
+        keywords: 'analytics pacing duration wpm snapshots history version',
+        run: () => setShowDeckInsights(true),
+      },
+      {
+        id: 'act_deck_audit',
+        label: 'Inspect Deck Health & Readiness',
+        subtitle: 'Audit contrast, Arabic RTL alignment, bounds, and speaker notes',
+        category: 'Action',
+        keywords: 'health audit accessibility contrast rtl score check',
+        run: () => setShowDeckAudit(true),
+      },
+      {
+        id: 'act_layers_pane',
+        label: showLayersPane ? 'Hide Selection & Layers Pane' : 'Show Selection & Layers Pane',
+        subtitle: 'Reorder z-index stack, lock layers, duplicate or delete objects',
+        category: 'Action',
+        keywords: 'layers zindex order lock select selection pane',
+        run: () => setShowLayersPane((v) => !v),
+      },
+      {
+        id: 'act_new_slide',
+        label: 'Insert New Slide',
+        subtitle: 'Add a fresh slide after current slide',
+        category: 'Action',
+        keywords: 'add slide new page',
+        run: handleAddSlide,
+      },
+      {
+        id: 'act_present_current',
+        label: 'Present Slideshow (Current Slide)',
+        subtitle: 'Supports Spotlight (S), Laser (L), Pen (P), Whiteout (W), Blackout (B)',
+        category: 'Action',
+        shortcut: 'F5',
+        keywords: 'present slideshow fullscreen spotlight',
+        run: () =>
+          setSlideshowState({
+            open: true,
+            startIndex: activeSlideIndex,
+            presenter: false,
+            mode: 'present',
+          }),
+      },
+      {
+        id: 'act_presenter_view',
+        label: 'Open Presenter View',
+        subtitle: 'Dual-pane speaker timer, next slide preview & notes',
+        category: 'Action',
+        keywords: 'presenter timer speaker notes',
+        run: () =>
+          setSlideshowState({
+            open: true,
+            startIndex: 0,
+            presenter: true,
+            mode: 'present',
+          }),
+      },
+      {
+        id: 'act_topic_generator',
+        label: 'Open SlidesAI Topic-to-Deck Builder',
+        subtitle: 'Generate 3–14 Arabic/English slides with blueprints',
+        category: 'Action',
+        keywords: 'generator topic slidesai arabic deck',
+        run: () => setShowDeckGeneratorModal(true),
+      },
+      {
+        id: 'act_addins_library',
+        label: 'Open Add-ins Library (28 Integrations)',
+        subtitle: 'Slidemaster, think-cell, Mentimeter, Office Timeline, Gamma & more',
+        category: 'Action',
+        keywords: 'addins store plugins slidemaster',
+        run: () => setShowAddinsModal(true),
+      },
+      {
+        id: 'act_find_replace',
+        label: 'Find & Replace Across Deck',
+        subtitle: 'Search and replace text in slides and speaker notes',
+        category: 'Action',
+        shortcut: 'Ctrl+F',
+        keywords: 'find replace search text',
+        run: () => setShowFindReplace(true),
+      },
+      {
+        id: 'act_dark_mode',
+        label: darkMode ? 'Switch to Light Studio Theme' : 'Switch to Dark Studio Theme',
+        category: 'Action',
+        keywords: 'dark light theme appearance',
+        run: () => setDarkMode((d) => !d),
+      },
+      {
+        id: 'act_rtl_toggle',
+        label: `Switch Studio Direction to ${viewDirection === 'rtl' ? 'LTR' : 'RTL'}`,
+        subtitle: 'Flip workspace chrome for Arabic or English editing',
+        category: 'Action',
+        keywords: 'rtl ltr arabic direction mirror',
+        run: () => setViewDirection((v) => (v === 'rtl' ? 'ltr' : 'rtl')),
+      },
+      {
+        id: 'act_export_modal',
+        label: 'Export PDF, PNG, JPEG, SVG or PPTX',
+        category: 'Action',
+        keywords: 'export download pptx pdf png svg',
+        run: () => setShowExportModal(true),
+      },
+      {
+        id: 'act_help_center',
+        label: 'Open Help Center & Credits',
+        subtitle: 'Documentation, shortcuts & developer info (Slimani Salim)',
+        category: 'Action',
+        keywords: 'help about credits slimani',
+        run: () => setHelpModalSection('guide'),
+      },
+    ];
+
+    const addinCommands: PaletteCommand[] = ADDIN_CATALOG.map((addin) => ({
+      id: `addin_${addin.id}`,
+      label: addin.name,
+      subtitle: `${addin.category} · ${addin.editionBadge}`,
+      category: 'Add-in',
+      keywords: `${addin.id} ${addin.category} ${addin.description}`,
+      run: () => handleLaunchAddin(addin.id),
+    }));
+
+    const slideCommands: PaletteCommand[] = presentation.slides.map((s, idx) => ({
+      id: `slide_${s.id}`,
+      label: `Slide ${idx + 1}: ${s.title || 'Untitled Slide'}`,
+      subtitle: `${s.elements.length} elements${s.hidden ? ' · Hidden' : ''}`,
+      category: 'Slide',
+      keywords: `slide ${idx + 1} ${s.title} ${s.notes ?? ''}`,
+      run: () => {
+        setViewMode('normal');
+        setActiveSlideId(s.id);
+        setSelectedIds([]);
+      },
+    }));
+
+    return [...actionCommands, ...ribbonCommands, ...addinCommands, ...slideCommands];
+  }, [
+    showLayersPane,
+    handleAddSlide,
+    activeSlideIndex,
+    darkMode,
+    viewDirection,
+    presentation.slides,
+    handleLaunchAddin,
+  ]);
+
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#faf9f9] dark:bg-slate-950 text-[#1f1f1f] dark:text-slate-100">
       <TopMenuAndRibbon
@@ -2849,6 +3156,7 @@ export default function App() {
         showCanvaDrawer={showCanvaDrawer}
         showProperties={showProperties}
         showAnimationPane={showAnimationPane}
+        showLayersPane={showLayersPane}
         ribbonCollapsed={ribbonCollapsed}
         hasSelection={selectedIds.length > 0}
         selectedElement={selectedSingleElement}
@@ -2894,6 +3202,13 @@ export default function App() {
         onToggleCanvaDrawer={() => setShowCanvaDrawer((v) => !v)}
         onToggleProperties={() => setShowProperties((v) => !v)}
         onToggleAnimationPane={() => setShowAnimationPane((v) => !v)}
+        onToggleLayersPane={() => setShowLayersPane((v) => !v)}
+        onOpenCommandPalette={() => setShowCommandPalette(true)}
+        onOpenDeckAudit={() => setShowDeckAudit(true)}
+        onOpenSmartRemix={() => setShowSmartRemix(true)}
+        onOpenDeckInsights={() => setShowDeckInsights(true)}
+        onOpenStyleSync={() => setShowStyleSync(true)}
+        onOpenStoryboard={() => setShowStoryboard(true)}
         onToggleRibbon={() => setRibbonCollapsed((v) => !v)}
         onToggleGrid={() => setShowGrid((g) => !g)}
         onToggleRulers={() => setShowRulers((r) => !r)}
@@ -3650,6 +3965,27 @@ export default function App() {
               </>
             )}
 
+            {showLayersPane && (
+              <LayerStackDrawer
+                elements={activeSlide.elements}
+                selectedIds={selectedIds}
+                onSelectElement={(id, additive) => {
+                  if (additive) {
+                    setSelectedIds((prev) =>
+                      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+                    );
+                  } else {
+                    setSelectedIds([id]);
+                  }
+                }}
+                onMoveLayer={handleMoveElementLayer}
+                onToggleLock={handleToggleElementLock}
+                onDuplicateElement={handleDuplicateSingleElement}
+                onDeleteElement={handleDeleteSingleElement}
+                onClose={() => setShowLayersPane(false)}
+              />
+            )}
+
             {showCommentsDrawer && (
               <aside className="w-72 shrink-0 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col">
                 <div className="h-11 px-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
@@ -3820,6 +4156,17 @@ export default function App() {
             title="Show/Hide Design Studio"
           >
             <Palette className="w-3 h-3" /> Design
+          </button>
+          <button
+            onClick={() => setShowLayersPane((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+              showLayersPane
+                ? 'bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950'
+                : 'text-[#444746] hover:text-black dark:hover:text-white'
+            }`}
+            title="Show/Hide Selection & Layers Pane"
+          >
+            <Layers className="w-3 h-3" /> Layers
           </button>
           <button
             onClick={() => setShowProperties((v) => !v)}
@@ -4179,6 +4526,102 @@ export default function App() {
           defaultTopic={presentation.title}
           onGenerate={handleGenerateCustomDeck}
           onClose={() => setShowDeckGeneratorModal(false)}
+        />
+      )}
+
+      {showSmartRemix && (
+        <SmartRemixModal
+          presentation={presentation}
+          slide={activeSlide}
+          onApplyCandidate={(remixedSlide, name) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) => (s.id === activeSlide.id ? remixedSlide : s)),
+            }));
+            setSelectedIds([]);
+            notify(`Remixed Slide ${activeSlideIndex + 1} with "${name}" layout.`);
+          }}
+          onClose={() => setShowSmartRemix(false)}
+        />
+      )}
+
+      {showDeckInsights && (
+        <DeckInsightsModal
+          presentation={presentation}
+          onJumpToSlide={(slideId) => {
+            setViewMode('normal');
+            setActiveSlideId(slideId);
+            setSelectedIds([]);
+          }}
+          onRestoreSnapshot={(restored, label) => {
+            commitPresentation(() => restored);
+            setActiveSlideId(restored.slides[0]?.id ?? '');
+            setSelectedIds([]);
+            notify(`Restored snapshot "${label}".`);
+          }}
+          onClose={() => setShowDeckInsights(false)}
+        />
+      )}
+
+      {showStyleSync && (
+        <StyleSyncModal
+          presentation={presentation}
+          onApplyPresentation={(nextPres, msg) => {
+            commitPresentation(() => nextPres);
+            notify(msg);
+          }}
+          onClose={() => setShowStyleSync(false)}
+        />
+      )}
+
+      {showStoryboard && (
+        <StoryboardModal
+          presentation={presentation}
+          activeSlideId={activeSlide.id}
+          onSelectSlide={(id) => {
+            setViewMode('normal');
+            setActiveSlideId(id);
+            setSelectedIds([]);
+          }}
+          onUpdateSlide={(slideId, patch) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) => (s.id === slideId ? { ...s, ...patch } : s)),
+            }));
+          }}
+          onAddSlide={handleAddSlide}
+          onDuplicateSlide={handleDuplicateSlide}
+          onDeleteSlide={handleDeleteSlide}
+          onReorderSlide={handleReorderSlides}
+          onClose={() => setShowStoryboard(false)}
+        />
+      )}
+
+      {showCommandPalette && (
+        <CommandPaletteModal
+          commands={paletteCommands}
+          onClose={() => setShowCommandPalette(false)}
+        />
+      )}
+
+      {showDeckAudit && (
+        <DeckAuditModal
+          presentation={presentation}
+          onJumpToSlide={(slideId, elementId) => {
+            setViewMode('normal');
+            setActiveSlideId(slideId);
+            setSelectedIds(elementId ? [elementId] : []);
+            setShowDeckAudit(false);
+          }}
+          onFixSingleIssue={(issue: DeckAuditIssue) => {
+            commitPresentation((prev) => autoFixAuditIssue(prev, issue));
+            notify(`Fixed: ${issue.title}`);
+          }}
+          onFixAllIssues={() => {
+            commitPresentation((prev) => autoFixAllAuditIssues(prev));
+            notify('Applied automatic fixes for contrast, RTL direction, bounds, and typography.');
+          }}
+          onClose={() => setShowDeckAudit(false)}
         />
       )}
 

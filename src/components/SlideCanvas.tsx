@@ -381,7 +381,16 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   const [editingShapeId, setEditingShapeId] = useState<string | null>(null);
   const [editingTableCell, setEditingTableCell] = useState<{ elId: string; r: number; c: number } | null>(null);
   const [showOpacityPopover, setShowOpacityPopover] = useState(false);
-  const [snapGuide, setSnapGuide] = useState<{ x?: number; y?: number }>({});
+  const [snapGuide, setSnapGuide] = useState<{
+    x?: number;
+    y?: number;
+    xKind?: 'center' | 'object';
+    yKind?: 'center' | 'object';
+  }>({});
+  const [dragHud, setDragHud] = useState<{ label: string; x: number; y: number } | null>(null);
+  const [marqueeBox, setMarqueeBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const marqueeRef = useRef<{ startX: number; startY: number } | null>(null);
+  const stageWrapperRef = useRef<HTMLDivElement | null>(null);
   const [liveInkStroke, setLiveInkStroke] = useState<DrawInkStroke | null>(null);
   const [liveLassoPts, setLiveLassoPts] = useState<DrawInkPoint[] | null>(null);
   const [replayVisibleCount, setReplayVisibleCount] = useState<number | null>(null);
@@ -576,7 +585,33 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   }, [selectedIds]);
 
   useEffect(() => {
+    const otherElements = slide.elements;
     const onPointerMove = (e: PointerEvent) => {
+      const mStart = marqueeRef.current;
+      if (mStart && stageWrapperRef.current) {
+        const rect = stageWrapperRef.current.getBoundingClientRect();
+        const curX = Math.max(0, Math.min(width, (e.clientX - rect.left) / Math.max(0.1, scale)));
+        const curY = Math.max(0, Math.min(height, (e.clientY - rect.top) / Math.max(0.1, scale)));
+        const bx = Math.min(mStart.startX, curX);
+        const by = Math.min(mStart.startY, curY);
+        const bw = Math.abs(curX - mStart.startX);
+        const bh = Math.abs(curY - mStart.startY);
+        setMarqueeBox({ x: bx, y: by, w: bw, h: bh });
+        if (bw > 4 || bh > 4) {
+          const hits = otherElements
+            .filter(
+              (el) =>
+                el.x + el.width >= bx &&
+                el.x <= bx + bw &&
+                el.y + el.height >= by &&
+                el.y <= by + bh
+            )
+            .map((el) => el.id);
+          onSelectElements(hits);
+        }
+        return;
+      }
+
       const drag = dragRef.current;
       if (!drag) return;
       const dx = (e.clientX - drag.startClientX) / scale;
@@ -586,18 +621,67 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
         let nx = Math.round(drag.origX + dx);
         let ny = Math.round(drag.origY + dy);
 
-        const centerX = nx + drag.origW / 2;
-        const centerY = ny + drag.origH / 2;
-        const guides: { x?: number; y?: number } = {};
-        if (Math.abs(centerX - width / 2) < 6) {
-          nx = Math.round(width / 2 - drag.origW / 2);
-          guides.x = width / 2;
+        const movingSet = new Set([drag.elId, ...drag.groupSiblings.map((s) => s.id)]);
+        const xTargets: { val: number; kind: 'center' | 'object' }[] = [{ val: width / 2, kind: 'center' }];
+        const yTargets: { val: number; kind: 'center' | 'object' }[] = [{ val: height / 2, kind: 'center' }];
+        for (const cand of otherElements) {
+          if (movingSet.has(cand.id)) continue;
+          xTargets.push(
+            { val: cand.x, kind: 'object' },
+            { val: cand.x + cand.width / 2, kind: 'object' },
+            { val: cand.x + cand.width, kind: 'object' }
+          );
+          yTargets.push(
+            { val: cand.y, kind: 'object' },
+            { val: cand.y + cand.height / 2, kind: 'object' },
+            { val: cand.y + cand.height, kind: 'object' }
+          );
         }
-        if (Math.abs(centerY - height / 2) < 6) {
-          ny = Math.round(height / 2 - drag.origH / 2);
-          guides.y = height / 2;
+
+        const guides: {
+          x?: number;
+          y?: number;
+          xKind?: 'center' | 'object';
+          yKind?: 'center' | 'object';
+        } = {};
+        let bestDx = 6;
+        for (const anchorX of [
+          { offset: 0 },
+          { offset: drag.origW / 2 },
+          { offset: drag.origW },
+        ]) {
+          for (const tgt of xTargets) {
+            const delta = Math.abs(nx + anchorX.offset - tgt.val);
+            if (delta < bestDx) {
+              bestDx = delta;
+              nx = Math.round(tgt.val - anchorX.offset);
+              guides.x = tgt.val;
+              guides.xKind = tgt.kind;
+            }
+          }
+        }
+        let bestDy = 6;
+        for (const anchorY of [
+          { offset: 0 },
+          { offset: drag.origH / 2 },
+          { offset: drag.origH },
+        ]) {
+          for (const tgt of yTargets) {
+            const delta = Math.abs(ny + anchorY.offset - tgt.val);
+            if (delta < bestDy) {
+              bestDy = delta;
+              ny = Math.round(tgt.val - anchorY.offset);
+              guides.y = tgt.val;
+              guides.yKind = tgt.kind;
+            }
+          }
         }
         setSnapGuide(guides);
+        setDragHud({
+          label: `${nx}, ${ny}`,
+          x: Math.min(width - 96, Math.max(8, nx)),
+          y: Math.max(8, ny - 26),
+        });
 
         const actualDx = nx - drag.origX;
         const actualDy = ny - drag.origY;
@@ -624,13 +708,23 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
           nh = hNext;
         }
 
+        setDragHud({
+          label: `${nw} × ${nh}`,
+          x: Math.min(width - 110, Math.max(8, nx)),
+          y: Math.max(8, ny - 26),
+        });
         onUpdateElement(drag.elId, { x: nx, y: ny, width: nw, height: nh }, false);
       }
     };
 
     const onPointerUp = () => {
+      if (marqueeRef.current) {
+        marqueeRef.current = null;
+        setMarqueeBox(null);
+      }
       if (dragRef.current) {
         setSnapGuide({});
+        setDragHud(null);
         dragRef.current = null;
       }
     };
@@ -641,7 +735,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
     };
-  }, [scale, width, height, onUpdateElement]);
+  }, [scale, width, height, slide.elements, onUpdateElement, onSelectElements]);
 
   const sortedElements = [...slide.elements].sort((a, b) => a.zIndex - b.zIndex);
 
@@ -771,10 +865,25 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
         )}
 
         <div
+          ref={stageWrapperRef}
           className="relative shadow-xl ring-1 ring-slate-300/80 dark:ring-slate-700/80 transition-transform duration-150 origin-center"
           style={{
             width: width * scale,
             height: height * scale,
+          }}
+          onPointerDown={(e) => {
+            if (drawInputActive && drawToolMode !== 'select') return;
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            e.stopPropagation();
+            setEditingTextId(null);
+            setEditingShapeId(null);
+            setEditingTableCell(null);
+            onSelectElements([]);
+            const rect = e.currentTarget.getBoundingClientRect();
+            const startX = Math.max(0, Math.min(width, (e.clientX - rect.left) / Math.max(0.1, scale)));
+            const startY = Math.max(0, Math.min(height, (e.clientY - rect.top) / Math.max(0.1, scale)));
+            marqueeRef.current = { startX, startY };
+            setMarqueeBox({ x: startX, y: startY, w: 0, h: 0 });
           }}
         >
           <div
@@ -835,14 +944,37 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
 
             {snapGuide.x !== undefined && (
               <div
-                className="absolute top-0 bottom-0 w-px bg-blue-500/80 pointer-events-none z-50"
+                className={`absolute top-0 bottom-0 w-px pointer-events-none z-50 ${
+                  snapGuide.xKind === 'object' ? 'bg-pink-500/85' : 'bg-blue-500/85'
+                }`}
                 style={{ left: snapGuide.x }}
               />
             )}
             {snapGuide.y !== undefined && (
               <div
-                className="absolute left-0 right-0 h-px bg-blue-500/80 pointer-events-none z-50"
+                className={`absolute left-0 right-0 h-px pointer-events-none z-50 ${
+                  snapGuide.yKind === 'object' ? 'bg-pink-500/85' : 'bg-blue-500/85'
+                }`}
                 style={{ top: snapGuide.y }}
+              />
+            )}
+            {dragHud && (
+              <div
+                className="absolute px-2 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-mono tabular-nums pointer-events-none z-[75] shadow"
+                style={{ left: dragHud.x, top: dragHud.y }}
+              >
+                {dragHud.label}
+              </div>
+            )}
+            {marqueeBox && (marqueeBox.w > 4 || marqueeBox.h > 4) && (
+              <div
+                className="absolute border border-[#0b57d0] bg-[#9dd2ff]/20 pointer-events-none z-[72]"
+                style={{
+                  left: marqueeBox.x,
+                  top: marqueeBox.y,
+                  width: marqueeBox.w,
+                  height: marqueeBox.h,
+                }}
               />
             )}
 

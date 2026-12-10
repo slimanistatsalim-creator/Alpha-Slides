@@ -50,6 +50,23 @@ import {
   DESIGN_FONT_PAIRS,
   getThemeBackgroundStyles,
 } from '../designEngine';
+import {
+  auditPresentation,
+  autoFixAllAuditIssues,
+  autoFixAuditIssue,
+  computeContrastRatio,
+} from '../deckAuditEngine';
+import {
+  computeDeckAnalytics,
+  formatDurationCompact,
+} from '../deckAnalyticsEngine';
+import { buildSmartLayoutCandidates } from '../smartLayoutEngine';
+import {
+  buildDeckMarkdownScript,
+  extractDeckStyleInventory,
+  replaceColorAcrossDeck,
+  unifyFontsAcrossDeck,
+} from '../styleSyncEngine';
 import { renderSlideToSvg } from '../exportEngine';
 import {
   applyTextCase,
@@ -1070,5 +1087,119 @@ describe('Canva Design Studio, Magic Resize, Filters, & Effects', () => {
     );
     expect(customAr.length).toBe(6);
     expect(customAr[0].elements.some((e) => e.type === 'text' && e.textDirection === 'rtl')).toBe(true);
+  });
+
+  it('audits WCAG contrast, Arabic RTL alignment, bounds, and auto-fixes deck health issues', () => {
+    expect(computeContrastRatio('#FFFFFF', '#000000')).toBeGreaterThan(15);
+    expect(computeContrastRatio('#CBD5E1', '#FFFFFF')).toBeLessThan(3);
+
+    const pres = createInitialPresentation();
+    pres.slides[0].backgroundColor = '#FFFFFF';
+    pres.slides[0].elements.push(
+      {
+        id: 'low_contrast_txt',
+        type: 'text',
+        x: 50,
+        y: 50,
+        width: 300,
+        height: 60,
+        rotation: 0,
+        opacity: 1,
+        zIndex: 20,
+        text: 'نص عربي يحتاج إلى تحسين التباين والاتجاه',
+        fontFamily: 'Cairo',
+        fontSize: 9,
+        fontWeight: '400',
+        italic: false,
+        underline: false,
+        color: '#E2E8F0',
+        backgroundColor: 'transparent',
+        align: 'left',
+        textDirection: 'ltr',
+        listStyle: 'none',
+        lineHeight: 1.2,
+      },
+      {
+        id: 'off_canvas_txt',
+        type: 'text',
+        x: 920,
+        y: 510,
+        width: 240,
+        height: 80,
+        rotation: 0,
+        opacity: 1,
+        zIndex: 21,
+        text: 'Clipped element',
+        fontFamily: 'Inter',
+        fontSize: 16,
+        fontWeight: '600',
+        italic: false,
+        underline: false,
+        color: '#0F172A',
+        backgroundColor: 'transparent',
+        align: 'left',
+        listStyle: 'none',
+        lineHeight: 1.2,
+      }
+    );
+
+    const report = auditPresentation(pres);
+    expect(report.issues.some((i) => i.id.startsWith('contrast_'))).toBe(true);
+    expect(report.issues.some((i) => i.id.startsWith('rtl_'))).toBe(true);
+    expect(report.issues.some((i) => i.id.startsWith('font_'))).toBe(true);
+    expect(report.issues.some((i) => i.id.startsWith('overflow_'))).toBe(true);
+
+    const contrastIssue = report.issues.find((i) => i.id.startsWith('contrast_'))!;
+    const afterSingleFix = autoFixAuditIssue(pres, contrastIssue);
+    const fixedText = afterSingleFix.slides[0].elements.find((e) => e.id === 'low_contrast_txt');
+    if (fixedText?.type === 'text') {
+      expect(computeContrastRatio(fixedText.color, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    }
+
+    const fixedAll = autoFixAllAuditIssues(pres);
+    const postReport = auditPresentation(fixedAll);
+    expect(postReport.stats.autoFixableCount).toBe(0);
+    expect(postReport.score).toBeGreaterThan(report.score);
+  });
+
+  it('builds 6 smart layout remix candidates and computes accurate deck pacing analytics', () => {
+    const pres = createInitialPresentation();
+    const candidates = buildSmartLayoutCandidates(
+      pres.slides[1],
+      pres.theme,
+      pres.dimensions
+    );
+    expect(candidates.length).toBe(6);
+    const rtlCandidate = candidates.find((c) => c.id === 'rtl_arabic')!;
+    expect(
+      rtlCandidate.slide.elements.some((e) => e.type === 'text' && e.textDirection === 'rtl')
+    ).toBe(true);
+
+    const analyticsSlow = computeDeckAnalytics(pres, 110);
+    const analyticsFast = computeDeckAnalytics(pres, 160);
+    expect(analyticsSlow.totalSlides).toBe(pres.slides.length);
+    expect(analyticsSlow.totalSlideWords).toBeGreaterThan(10);
+    expect(analyticsSlow.estimatedTotalSec).toBeGreaterThanOrEqual(analyticsFast.estimatedTotalSec);
+    expect(formatDurationCompact(125)).toBe('2m 05s');
+  });
+
+  it('extracts deck style inventory, swaps brand colors globally, unifies fonts, and builds Markdown script', () => {
+    const pres = createInitialPresentation();
+    const inv = extractDeckStyleInventory(pres);
+    expect(inv.colors.length).toBeGreaterThan(0);
+    expect(inv.fonts.length).toBeGreaterThan(0);
+
+    const targetHex = inv.colors[0].hex;
+    const swapped = replaceColorAcrossDeck(pres, targetHex, '#0F766E');
+    const swappedInv = extractDeckStyleInventory(swapped);
+    expect(swappedInv.colors.some((c) => c.hex === '#0F766E')).toBe(true);
+
+    const unified = unifyFontsAcrossDeck(swapped, 'Cairo', 'Tajawal');
+    expect(unified.theme.headingFont).toBe('Cairo');
+    expect(unified.theme.bodyFont).toBe('Tajawal');
+
+    const md = buildDeckMarkdownScript(unified);
+    expect(md).toContain(`# ${unified.title}`);
+    expect(md).toContain('## Slide 1:');
   });
 });

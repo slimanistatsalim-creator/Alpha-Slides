@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Film,
   Grid,
+  HelpCircle,
   Highlighter,
   Mic,
   Monitor,
@@ -18,8 +19,11 @@ import {
   Pointer,
   Repeat,
   RotateCcw,
+  ScrollText,
   Square,
+  Sun,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   computeSlideAnimationSchedule,
@@ -50,7 +54,7 @@ interface SlideshowModalProps {
   onClose: () => void;
 }
 
-type PointerTool = 'none' | 'laser' | 'pen' | 'highlighter';
+type PointerTool = 'none' | 'laser' | 'spotlight' | 'pen' | 'highlighter';
 
 interface InkStroke {
   points: { x: number; y: number }[];
@@ -90,13 +94,27 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
   const [index, setIndex] = useState(resolvedStart);
   const [presenterMode, setPresenterMode] = useState(initialPresenterMode);
   const [blackScreen, setBlackScreen] = useState(false);
+  const [whiteScreen, setWhiteScreen] = useState(false);
   const [paused, setPaused] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showSlideGrid, setShowSlideGrid] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [teleprompterOpen, setTeleprompterOpen] = useState(false);
+  const [teleprompterRunning, setTeleprompterRunning] = useState(true);
+  const [teleprompterSpeed, setTeleprompterSpeed] = useState<1 | 2 | 3>(2);
+  const [teleprompterFontPx, setTeleprompterFontPx] = useState(18);
+  const teleprompterBodyRef = useRef<HTMLDivElement | null>(null);
 
   const [tool, setTool] = useState<PointerTool>('none');
+  const [stageZoomed, setStageZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState<{ xPct: number; yPct: number }>({
+    xPct: 50,
+    yPct: 50,
+  });
+  const [targetMinutes, setTargetMinutes] = useState<number>(0);
   const [penColor, setPenColor] = useState(settings.penColor);
   const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
+  const [laserPulse, setLaserPulse] = useState<{ x: number; y: number; tick: number } | null>(null);
   const [strokesBySlide, setStrokesBySlide] = useState<Record<string, InkStroke[]>>({});
   const activeStrokeRef = useRef<InkStroke | null>(null);
   const [, setStrokeTick] = useState(0);
@@ -127,10 +145,29 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
     setClickedElementIds(new Set());
     setActiveExternalLink(null);
     setSlideElapsedMs(0);
+    setLaserPulse(null);
+    setStageZoomed(false);
+    if (teleprompterBodyRef.current) {
+      teleprompterBodyRef.current.scrollTop = 0;
+    }
     if (!settings.showWithoutNarration) {
       playTransitionSound(slide.transition.sound);
     }
   }, [slide.id, slide.transition.sound, settings.showWithoutNarration]);
+
+  // Live auto-scrolling teleprompter ticker
+  useEffect(() => {
+    if (!teleprompterOpen || !teleprompterRunning || paused || blackScreen || whiteScreen) return;
+    const stepPx = teleprompterSpeed === 1 ? 0.6 : teleprompterSpeed === 2 ? 1.2 : 2.1;
+    const timer = setInterval(() => {
+      const el = teleprompterBodyRef.current;
+      if (!el) return;
+      if (el.scrollTop + el.clientHeight < el.scrollHeight - 2) {
+        el.scrollTop += stepPx;
+      }
+    }, 32);
+    return () => clearInterval(timer);
+  }, [teleprompterOpen, teleprompterRunning, teleprompterSpeed, paused, blackScreen, whiteScreen]);
 
   // Rehearsal slide timer tick
   useEffect(() => {
@@ -300,7 +337,8 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showSlideGrid) setShowSlideGrid(false);
+        if (showShortcuts) setShowShortcuts(false);
+        else if (showSlideGrid) setShowSlideGrid(false);
         else handleCloseModal();
       } else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
@@ -309,11 +347,17 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
         e.preventDefault();
         rewindPresentation();
       } else if (e.key.toLowerCase() === 'b') {
+        setWhiteScreen(false);
         setBlackScreen((b) => !b);
+      } else if (e.key.toLowerCase() === 'w') {
+        setBlackScreen(false);
+        setWhiteScreen((w) => !w);
       } else if (e.key.toLowerCase() === 'p') {
         setPaused((p) => !p);
       } else if (e.key.toLowerCase() === 'l') {
         setTool((t) => (t === 'laser' ? 'none' : 'laser'));
+      } else if (e.key.toLowerCase() === 's') {
+        setTool((t) => (t === 'spotlight' ? 'none' : 'spotlight'));
       } else if (e.key.toLowerCase() === 'd') {
         setTool((t) => (t === 'pen' ? 'none' : 'pen'));
       } else if (e.key.toLowerCase() === 'h') {
@@ -322,11 +366,18 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
         setStrokesBySlide((prev) => ({ ...prev, [slide.id]: [] }));
       } else if (e.key.toLowerCase() === 'g') {
         setShowSlideGrid((g) => !g);
+      } else if (e.key.toLowerCase() === 't') {
+        setTeleprompterOpen((tp) => !tp);
+      } else if (e.key.toLowerCase() === 'z') {
+        setStageZoomed((z) => !z);
+      } else if (e.key === '?') {
+        setShowShortcuts((s) => !s);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [
+    showShortcuts,
     showSlideGrid,
     slide.id,
     handleCloseModal,
@@ -368,6 +419,12 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (tool === 'laser' || tool === 'spotlight') {
+      const pt = toStageCoords(e);
+      setLaserPulse({ x: pt.x, y: pt.y, tick: Date.now() });
+      setTimeout(() => setLaserPulse(null), 650);
+      return;
+    }
     if (tool !== 'pen' && tool !== 'highlighter') return;
     const pt = toStageCoords(e);
     activeStrokeRef.current = {
@@ -381,7 +438,14 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
 
   const handleStagePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const pt = toStageCoords(e);
-    if (tool === 'laser') {
+    if (stageZoomed) {
+      const { width, height } = presentation.dimensions;
+      setZoomOrigin({
+        xPct: Math.max(8, Math.min(92, (pt.x / Math.max(1, width)) * 100)),
+        yPct: Math.max(8, Math.min(92, (pt.y / Math.max(1, height)) * 100)),
+      });
+    }
+    if (tool === 'laser' || tool === 'spotlight') {
       setLaserPos(pt);
     }
     if (activeStrokeRef.current) {
@@ -424,12 +488,14 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
             advancePresentation();
           }
         }}
-        className={`relative w-full h-full overflow-hidden shadow-2xl ${
-          tool === 'none' && targetSlide.transition.advanceOnClick !== false ? 'cursor-pointer' : ''
-        }`}
+        className={`relative w-full h-full overflow-hidden shadow-2xl transition-transform duration-200 ease-out ${
+          tool === 'none' && !stageZoomed && targetSlide.transition.advanceOnClick !== false ? 'cursor-pointer' : ''
+        } ${stageZoomed ? 'cursor-zoom-out' : ''}`}
         style={{
           backgroundColor: targetSlide.backgroundColor || '#FFFFFF',
           backgroundImage: targetSlide.backgroundGradient || undefined,
+          transform: stageZoomed ? 'scale(1.65)' : undefined,
+          transformOrigin: `${zoomOrigin.xPct}% ${zoomOrigin.yPct}%`,
           ...getTransitionAnim(targetSlide),
         }}
       >
@@ -674,11 +740,66 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
             />
           ))}
 
-          {/* Live Laser Pointer */}
+          {/* Live Laser Pointer & Pulse Ring */}
           {tool === 'laser' && laserPos && (
             <g className="pointer-events-none">
               <circle cx={laserPos.x} cy={laserPos.y} r="13" fill="#EF4444" fillOpacity="0.25" />
               <circle cx={laserPos.x} cy={laserPos.y} r="5.5" fill="#EF4444" stroke="#FFFFFF" strokeWidth="1.5" />
+            </g>
+          )}
+          {laserPulse && (
+            <g className="pointer-events-none">
+              <circle
+                cx={laserPulse.x}
+                cy={laserPulse.y}
+                r="34"
+                fill="none"
+                stroke="#38BDF8"
+                strokeWidth="3"
+                strokeOpacity="0.85"
+              />
+              <circle
+                cx={laserPulse.x}
+                cy={laserPulse.y}
+                r="18"
+                fill="#38BDF8"
+                fillOpacity="0.2"
+              />
+            </g>
+          )}
+
+          {/* Stage Spotlight Overlay */}
+          {tool === 'spotlight' && (
+            <g className="pointer-events-none">
+              <defs>
+                <mask id={`stageSpotlight_${targetSlide.id}`}>
+                  <rect x="0" y="0" width={width} height={height} fill="white" />
+                  <circle
+                    cx={laserPos?.x ?? width / 2}
+                    cy={laserPos?.y ?? height / 2}
+                    r="105"
+                    fill="black"
+                  />
+                </mask>
+              </defs>
+              <rect
+                x="0"
+                y="0"
+                width={width}
+                height={height}
+                fill="#020617"
+                fillOpacity="0.72"
+                mask={`url(#stageSpotlight_${targetSlide.id})`}
+              />
+              <circle
+                cx={laserPos?.x ?? width / 2}
+                cy={laserPos?.y ?? height / 2}
+                r="105"
+                fill="none"
+                stroke="#38BDF8"
+                strokeWidth="2.5"
+                strokeOpacity="0.85"
+              />
             </g>
           )}
         </svg>
@@ -697,9 +818,46 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
             Slide {index + 1} / {playableSlides.length}
           </span>
           <span className="font-mono tabular-nums text-sky-400">{formattedClock}</span>
+          <button
+            onClick={() =>
+              setTargetMinutes((m) =>
+                m === 0 ? 5 : m === 5 ? 10 : m === 10 ? 15 : m === 15 ? 20 : 0
+              )
+            }
+            className={`px-2 py-0.5 rounded font-mono tabular-nums transition-colors ${
+              targetMinutes === 0
+                ? 'bg-slate-800 text-slate-400 hover:text-white'
+                : targetMinutes * 60 - elapsedSec < 0
+                  ? 'bg-rose-600 text-white font-semibold'
+                  : targetMinutes * 60 - elapsedSec <= 60
+                    ? 'bg-amber-500 text-slate-950 font-semibold'
+                    : 'bg-emerald-700/80 text-white'
+            }`}
+            title="Cycle Target Session Countdown (Off -> 5m -> 10m -> 15m -> 20m)"
+          >
+            {targetMinutes === 0
+              ? 'Goal: Off'
+              : (() => {
+                  const rem = targetMinutes * 60 - elapsedSec;
+                  const sign = rem < 0 ? '-' : '';
+                  const abs = Math.abs(rem);
+                  return `${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(
+                    abs % 60
+                  ).padStart(2, '0')} left`;
+                })()}
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={() => setStageZoomed((z) => !z)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded ${
+              stageZoomed ? 'bg-sky-500 text-slate-950 font-semibold' : 'bg-slate-800 hover:bg-slate-700'
+            }`}
+            title="Live Stage Zoom Magnifier 1.65x (Z)"
+          >
+            <ZoomIn className="w-3.5 h-3.5" /> Zoom
+          </button>
           <button
             onClick={() => setTool((t) => (t === 'laser' ? 'none' : 'laser'))}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded ${
@@ -708,6 +866,15 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
             title="Laser Pointer (L)"
           >
             <Pointer className="w-3.5 h-3.5" /> Laser
+          </button>
+          <button
+            onClick={() => setTool((t) => (t === 'spotlight' ? 'none' : 'spotlight'))}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded ${
+              tool === 'spotlight' ? 'bg-sky-500 text-slate-950 font-semibold' : 'bg-slate-800 hover:bg-slate-700'
+            }`}
+            title="Stage Spotlight (S)"
+          >
+            <Sun className="w-3.5 h-3.5" /> Spotlight
           </button>
           <button
             onClick={() => setTool((t) => (t === 'pen' ? 'none' : 'pen'))}
@@ -777,13 +944,46 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
             <RotateCcw className="w-3.5 h-3.5" /> Reset
           </button>
           <button
-            onClick={() => setBlackScreen((b) => !b)}
+            onClick={() => {
+              setWhiteScreen(false);
+              setBlackScreen((b) => !b);
+            }}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded ${
               blackScreen ? 'bg-amber-600 text-white' : 'bg-slate-800 hover:bg-slate-700'
             }`}
             title="Toggle Black Screen (B)"
           >
             <Square className="w-3.5 h-3.5" /> Blackout
+          </button>
+          <button
+            onClick={() => {
+              setBlackScreen(false);
+              setWhiteScreen((w) => !w);
+            }}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded ${
+              whiteScreen ? 'bg-white text-slate-950 font-semibold' : 'bg-slate-800 hover:bg-slate-700'
+            }`}
+            title="Toggle White Screen (W)"
+          >
+            White
+          </button>
+          <button
+            onClick={() => setTeleprompterOpen((tp) => !tp)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded ${
+              teleprompterOpen ? 'bg-sky-500 text-slate-950 font-semibold' : 'bg-slate-800 hover:bg-slate-700'
+            }`}
+            title="Live Scrolling Teleprompter (T)"
+          >
+            <ScrollText className="w-3.5 h-3.5" /> Teleprompter
+          </button>
+          <button
+            onClick={() => setShowShortcuts((s) => !s)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded ${
+              showShortcuts ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 hover:bg-slate-700'
+            }`}
+            title="Live Presentation Shortcuts (?)"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => setPresenterMode((m) => !m)}
@@ -953,6 +1153,13 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
         >
           <span className="text-xs text-slate-600">Screen paused · Press B or click to resume</span>
         </div>
+      ) : whiteScreen ? (
+        <div
+          onClick={() => setWhiteScreen(false)}
+          className="flex-1 bg-white flex items-center justify-center cursor-pointer"
+        >
+          <span className="text-xs text-slate-400">Whiteboard pause · Press W or click to resume</span>
+        </div>
       ) : presenterMode ? (
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 overflow-hidden">
           <div className="lg:col-span-2 flex flex-col justify-center">
@@ -1006,8 +1213,116 @@ export const SlideshowModal: React.FC<SlideshowModalProps> = ({
         </div>
       )}
 
-      {/* Navigation footer */}
-      <div className="flex items-center justify-center gap-4 py-2.5 bg-slate-900 border-t border-slate-800">
+      {/* Live Auto-Scrolling Teleprompter Overlay */}
+      {teleprompterOpen && !showSlideGrid && !blackScreen && !whiteScreen && (
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,680px)] rounded-2xl bg-slate-950/90 backdrop-blur-md border border-slate-700/80 shadow-2xl overflow-hidden">
+          <div className="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-2 font-semibold text-sky-300">
+              <ScrollText className="w-3.5 h-3.5" />
+              <span>Teleprompter · Slide {index + 1}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setTeleprompterRunning((r) => !r)}
+                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-100"
+              >
+                {teleprompterRunning ? 'Pause Scroll' : 'Auto Scroll'}
+              </button>
+              <button
+                onClick={() =>
+                  setTeleprompterSpeed((sp) => (sp === 1 ? 2 : sp === 2 ? 3 : 1))
+                }
+                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 font-mono tabular-nums text-slate-200"
+                title="Adjust scroll pace"
+              >
+                {teleprompterSpeed}x
+              </button>
+              <button
+                onClick={() => setTeleprompterFontPx((f) => Math.max(14, f - 2))}
+                className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200"
+              >
+                A-
+              </button>
+              <button
+                onClick={() => setTeleprompterFontPx((f) => Math.min(28, f + 2))}
+                className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200"
+              >
+                A+
+              </button>
+              <button
+                onClick={() => {
+                  if (teleprompterBodyRef.current) teleprompterBodyRef.current.scrollTop = 0;
+                }}
+                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300"
+              >
+                Top
+              </button>
+              <button
+                onClick={() => setTeleprompterOpen(false)}
+                className="p-0.5 text-slate-400 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+          <div
+            ref={teleprompterBodyRef}
+            dir="auto"
+            className="h-32 overflow-y-auto px-5 py-3 text-slate-100 leading-relaxed whitespace-pre-wrap"
+            style={{ fontSize: teleprompterFontPx }}
+          >
+            {slide.notes?.trim()
+              ? slide.notes
+              : `${slide.title || 'Current Slide'} — No speaker notes added yet.`}
+          </div>
+        </div>
+      )}
+
+      {/* Live Shortcuts Overlay */}
+      {showShortcuts && (
+        <div
+          onClick={() => setShowShortcuts(false)}
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-5 text-xs space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-white">Live Presenter Shortcuts</span>
+              <button
+                onClick={() => setShowShortcuts(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-slate-300">
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">L</kbd> Laser Pointer</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">S</kbd> Stage Spotlight</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">Z</kbd> Zoom Magnifier</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">T</kbd> Teleprompter</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">D</kbd> Pen Draw</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">H</kbd> Highlighter</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">E</kbd> Clear Ink</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">G</kbd> Slide Jump Grid</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">B</kbd> Blackout Screen</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">W</kbd> Whiteout Screen</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">P</kbd> Pause Timer</div>
+              <div><kbd className="px-1.5 py-0.5 rounded bg-slate-800 font-mono">Esc</kbd> Exit Show</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Navigation footer + subtle slide progress bar */}
+      <div className="relative flex items-center justify-center gap-4 py-2.5 bg-slate-900 border-t border-slate-800">
+        <div
+          className="absolute top-0 left-0 h-0.5 bg-sky-400 transition-all duration-300"
+          style={{
+            width: `${Math.round(((index + 1) / Math.max(1, playableSlides.length)) * 100)}%`,
+          }}
+        />
         <button
           disabled={index === 0 && clickStep === 0}
           onClick={rewindPresentation}
