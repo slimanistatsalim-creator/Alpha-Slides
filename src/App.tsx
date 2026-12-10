@@ -16,11 +16,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AddinsLibraryModal } from './components/AddinsLibraryModal';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
 import { AlphaSlidesLogo } from './components/AlphaSlidesLogo';
 import { AnimationPane } from './components/AnimationPane';
 import { CanvaStudioDrawer } from './components/CanvaStudioDrawer';
 import { ChartDataEditorModal } from './components/ChartRenderer';
+import { HelpModal, HelpSection } from './components/HelpModal';
 import {
   ExportModal,
   ProjectsModal,
@@ -36,6 +38,7 @@ import {
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { ResizeHandle } from './components/ResizeHandle';
 import { SlideCanvas } from './components/SlideCanvas';
+import { SlideGeneratorModal } from './components/SlideGeneratorModal';
 import { SlideSorterView } from './components/SlideSorterView';
 import { SlideshowModal } from './components/SlideshowModal';
 import { SlideThumbnails } from './components/SlideThumbnails';
@@ -67,6 +70,43 @@ import {
   normalizeDirection,
   reorderElementAnimation,
 } from './core/animationEngine';
+import {
+  AddinId,
+  buildAcademicThesisSlides,
+  buildBilingualMirrorSlides,
+  buildBreaktimeTimerElements,
+  buildCustomTopicDeckSlides,
+  buildDataStorytellerSlides,
+  buildEmojiReactionsElements,
+  buildGammaDeckSlides,
+  buildLivePollElements,
+  buildLucidchartFlowElements,
+  buildMentimeterElements,
+  buildNounProjectIconRowElements,
+  buildOfficeTimelineElements,
+  buildPexelsPhotoGridElements,
+  buildPhetStemElements,
+  buildPitchDeckSlides,
+  buildPixtonCharacterElements,
+  buildProjectPlanElements,
+  buildQrBridgeElements,
+  buildShowmasterCountdownElements,
+  buildShowmasterIntermediateSlide,
+  buildShowmasterIntroSlide,
+  buildShowmasterLowerThirdElements,
+  buildShowmasterOutroSlide,
+  buildSlidoQuizElements,
+  buildStatFormulaCardElements,
+  buildStoryArcSlides,
+  buildSwotMatrixElements,
+  buildThinkCellBridgeElements,
+  buildWatermarkBadgeElement,
+  buildWorkshopGamifierSlides,
+  CustomDeckGeneratorOptions,
+  DEFAULT_INSTALLED_ADDINS,
+  DEFAULT_SHOWMASTER_CONFIG,
+  ShowmasterConfig,
+} from './core/addinsEngine';
 import {
   DEFAULT_DRAW_PENS,
   DrawPenPreset,
@@ -209,6 +249,22 @@ export default function App() {
   const [drawRulerAngle, setDrawRulerAngle] = useState<number>(0);
   const [inkReplayTick, setInkReplayTick] = useState<number>(0);
   const [selectedInkIds, setSelectedInkIds] = useState<string[]>([]);
+  const [showAddinsModal, setShowAddinsModal] = useState<boolean>(false);
+  const [showDeckGeneratorModal, setShowDeckGeneratorModal] = useState<boolean>(false);
+  const [helpModalSection, setHelpModalSection] = useState<HelpSection | null>(null);
+  const [installedAddinIds, setInstalledAddinIds] = useState<AddinId[]>(() => {
+    try {
+      const saved = localStorage.getItem('alpha_slides_installed_addins');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed as AddinId[];
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_INSTALLED_ADDINS;
+  });
+  const [showmasterConfig, setShowmasterConfig] = useState<ShowmasterConfig>(DEFAULT_SHOWMASTER_CONFIG);
   const [isRecordingMedia, setIsRecordingMedia] = useState<boolean>(false);
   const activeRecorderRef = useRef<{
     recorder: MediaRecorder;
@@ -2370,6 +2426,406 @@ export default function App() {
     notify(`Cleared ${count} ink stroke(s) from Slide ${activeSlideIndex + 1}.`);
   };
 
+  const handleToggleInstallAddin = useCallback(
+    (id: AddinId) => {
+      setInstalledAddinIds((prev) => {
+        const exists = prev.includes(id);
+        const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
+        try {
+          localStorage.setItem('alpha_slides_installed_addins', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        if (exists && id === 'showmaster_pro' && activeTab === 'showmaster') {
+          setActiveTab('addins');
+        }
+        notify(exists ? 'Removed add-in from your ribbon.' : 'Installed add-in successfully.');
+        return next;
+      });
+    },
+    [activeTab, notify]
+  );
+
+  const handleShowmasterCreateSlide = (kind: 'intro' | 'intermediate' | 'outro' | 'pack') => {
+    const cfg = {
+      ...showmasterConfig,
+      showTitle: showmasterConfig.showTitle || presentation.title,
+    };
+    if (kind === 'intro') {
+      const s = buildShowmasterIntroSlide(presentation.theme, presentation.dimensions, cfg);
+      commitPresentation((prev) => ({ ...prev, slides: [s, ...prev.slides] }));
+      setActiveSlideId(s.id);
+      setSelectedIds([]);
+      notify('Showmaster+++ created Intro Countdown Slide at the start of the deck.');
+      return;
+    }
+    if (kind === 'intermediate') {
+      const s = buildShowmasterIntermediateSlide(presentation.theme, presentation.dimensions, cfg);
+      commitPresentation((prev) => {
+        const idx = prev.slides.findIndex((item) => item.id === activeSlide.id);
+        const nextSlides = [...prev.slides];
+        nextSlides.splice(idx + 1, 0, s);
+        return { ...prev, slides: nextSlides };
+      });
+      setActiveSlideId(s.id);
+      setSelectedIds([]);
+      notify('Showmaster+++ inserted Coffee Break Intermediate Slide.');
+      return;
+    }
+    if (kind === 'outro') {
+      const s = buildShowmasterOutroSlide(presentation.theme, presentation.dimensions, cfg);
+      commitPresentation((prev) => ({ ...prev, slides: [...prev.slides, s] }));
+      setActiveSlideId(s.id);
+      setSelectedIds([]);
+      notify('Showmaster+++ appended Outro / Q&A Slide.');
+      return;
+    }
+    const intro = buildShowmasterIntroSlide(presentation.theme, presentation.dimensions, cfg);
+    const inter = buildShowmasterIntermediateSlide(presentation.theme, presentation.dimensions, cfg);
+    const outro = buildShowmasterOutroSlide(presentation.theme, presentation.dimensions, cfg);
+    commitPresentation((prev) => {
+      const mid = Math.max(1, Math.ceil(prev.slides.length / 2));
+      const nextSlides = [intro, ...prev.slides.slice(0, mid), inter, ...prev.slides.slice(mid), outro];
+      return { ...prev, slides: nextSlides };
+    });
+    setActiveSlideId(intro.id);
+    setSelectedIds([]);
+    notify('Showmaster+++ generated Intro, Coffee Break & Outro slides.');
+  };
+
+  const handleShowmasterInsertOverlay = (kind: 'lower_third' | 'countdown' | 'stage_cues') => {
+    if (kind === 'stage_cues') {
+      const cueBlock = `[SHOWMASTER+++ STAGE CUE · ${showmasterConfig.hostName}]\n• Intro Timer: ${showmasterConfig.countdownMinutes}:00\n• Intermission: ${showmasterConfig.breakMinutes} min\n• Mic & Q&A Check Ready`;
+      updateActiveSlide({
+        notes: activeSlide.notes ? `${activeSlide.notes}\n\n${cueBlock}` : cueBlock,
+      });
+      setShowNotes(true);
+      notify('Added Showmaster+++ Stage Cues to Speaker Notes.');
+      return;
+    }
+    const baseZ = activeSlide.elements.length + 1;
+    const els =
+      kind === 'lower_third'
+        ? buildShowmasterLowerThirdElements(
+            presentation.theme,
+            presentation.dimensions,
+            showmasterConfig,
+            baseZ
+          )
+        : buildShowmasterCountdownElements(
+            presentation.theme,
+            presentation.dimensions,
+            showmasterConfig,
+            baseZ
+          );
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id ? { ...s, elements: [...s.elements, ...els] } : s
+      ),
+    }));
+    setSelectedIds(els.map((e) => e.id));
+    notify(
+      kind === 'lower_third'
+        ? 'Inserted Showmaster+++ Lower Third banner.'
+        : 'Inserted Showmaster+++ Stage Timer badge.'
+    );
+  };
+
+  const handleLaunchAddin = (id: AddinId) => {
+    if (id === 'showmaster_pro') {
+      setActiveTab('showmaster');
+      return;
+    }
+    const baseZ = activeSlide.elements.length + 1;
+    const insertMany = (els: SlideElement[], msg: string) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id ? { ...s, elements: [...s.elements, ...els] } : s
+        ),
+      }));
+      setSelectedIds(els.map((e) => e.id));
+      notify(msg);
+    };
+
+    switch (id) {
+      case 'think_cell':
+        return insertMany(
+          buildThinkCellBridgeElements(presentation.theme, presentation.dimensions, baseZ),
+          'think-cell inserted ARR Variance Bridge & CAGR badge.'
+        );
+      case 'mentimeter':
+        return insertMany(
+          buildMentimeterElements(presentation.theme, presentation.dimensions, baseZ),
+          'Mentimeter inserted Live Audience Word Cloud.'
+        );
+      case 'slido':
+        return insertMany(
+          buildSlidoQuizElements(presentation.theme, presentation.dimensions, baseZ),
+          'Slido inserted Live Q&A & Quiz Leaderboard.'
+        );
+      case 'office_timeline':
+        return insertMany(
+          buildOfficeTimelineElements(presentation.theme, presentation.dimensions, baseZ),
+          'Office Timeline inserted Q1–Q4 Milestone Roadmap.'
+        );
+      case 'lucidchart':
+        return insertMany(
+          buildLucidchartFlowElements(presentation.theme, presentation.dimensions, baseZ),
+          'Lucidchart inserted 4-step connected flowchart.'
+        );
+      case 'pexels':
+        return insertMany(
+          buildPexelsPhotoGridElements(presentation.theme, presentation.dimensions, baseZ),
+          'Pexels inserted 3-photo editorial gallery.'
+        );
+      case 'noun_project':
+        return insertMany(
+          buildNounProjectIconRowElements(presentation.theme, presentation.dimensions, baseZ),
+          'Noun Project inserted 4 vector pillar cards.'
+        );
+      case 'pixton':
+        return insertMany(
+          buildPixtonCharacterElements(presentation.theme, presentation.dimensions, baseZ),
+          'Pixton inserted illustrated presenter & speech callout.'
+        );
+      case 'breaktime_timer':
+        return insertMany(
+          buildBreaktimeTimerElements(presentation.theme, presentation.dimensions, baseZ),
+          'Breaktime inserted 10:00 countdown ring timer.'
+        );
+      case 'qr4office':
+        return insertMany(
+          buildQrBridgeElements(
+            'https://alphaslides.studio/handout',
+            'QR4Office · Scan Handout',
+            presentation.theme,
+            presentation.dimensions,
+            baseZ
+          ),
+          'QR4Office inserted classic scannable QR badge.'
+        );
+      case 'phet_stem':
+        return insertMany(
+          buildPhetStemElements(presentation.theme, presentation.dimensions, baseZ),
+          'PhET STEM inserted Harmonic Wave Plot & LaTeX formula.'
+        );
+      case 'emoji_keyboard':
+        return insertMany(
+          buildEmojiReactionsElements(presentation.theme, presentation.dimensions, baseZ),
+          'Emoji Keyboard inserted audience reaction pills.'
+        );
+      case 'project_plan':
+        return insertMany(
+          buildProjectPlanElements(presentation.theme, presentation.dimensions, baseZ),
+          'Project Plan & Gantt Pro inserted milestone grid.'
+        );
+      case 'qr_bridge':
+        return insertMany(
+          buildQrBridgeElements(
+            'https://alphaslides.studio/live',
+            'Scan for Live Deck & Q&A',
+            presentation.theme,
+            presentation.dimensions,
+            baseZ
+          ),
+          'QR & Audience Bridge added scannable QR card.'
+        );
+      case 'live_poll':
+        return insertMany(
+          buildLivePollElements(
+            'Which feature delivers the biggest impact for your team?',
+            presentation.theme,
+            presentation.dimensions,
+            baseZ
+          ),
+          'Poll & Live Q&A Pack inserted live poll chart.'
+        );
+      case 'vector_icons_plus':
+        return insertMany(
+          buildSwotMatrixElements(presentation.theme, presentation.dimensions, baseZ),
+          'Strategy Matrix & SWOT+ inserted 2x2 SWOT grid.'
+        );
+      case 'math_data_pro':
+        return insertMany(
+          buildStatFormulaCardElements(presentation.theme, presentation.dimensions, baseZ),
+          'LaTeX & Stat Model Pro inserted statistical formula card.'
+        );
+      case 'brand_watermark': {
+        const stamp = buildWatermarkBadgeElement(
+          'CONFIDENTIAL · ALPHA SLIDES',
+          presentation.theme,
+          presentation.dimensions,
+          baseZ
+        );
+        addElementToSlide(stamp);
+        notify('Brand Watermark stamped CONFIDENTIAL badge onto slide.');
+        return;
+      }
+      case 'rtl_polish': {
+        setViewDirection((prev) => (prev === 'rtl' ? 'ltr' : 'rtl'));
+        commitPresentation((prev) => ({
+          ...prev,
+          slides: prev.slides.map((s) =>
+            s.id === activeSlide.id
+              ? {
+                  ...s,
+                  elements: s.elements.map((el) =>
+                    el.type === 'text' && /[\u0600-\u06FF]/.test(el.text)
+                      ? { ...el, align: 'right', textDirection: 'rtl' }
+                      : el
+                  ),
+                }
+              : s
+          ),
+        }));
+        notify('Bilingual RTL / LTR Polish aligned Arabic text blocks cleanly.');
+        return;
+      }
+      case 'slidesai_outline':
+        setShowDeckGeneratorModal(true);
+        return;
+      case 'gamma_deck_builder': {
+        const slides = buildGammaDeckSlides(
+          presentation.theme,
+          presentation.dimensions,
+          presentation.title
+        );
+        commitPresentation((prev) => {
+          const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+          const next = [...prev.slides];
+          next.splice(idx + 1, 0, ...slides);
+          return { ...prev, slides: next };
+        });
+        setActiveSlideId(slides[0].id);
+        setSelectedIds([]);
+        notify(`Gamma Narrative Deck generated ${slides.length} complete slides.`);
+        return;
+      }
+      case 'pitch_deck_studio': {
+        const slides = buildPitchDeckSlides(
+          presentation.theme,
+          presentation.dimensions,
+          presentation.title
+        );
+        commitPresentation((prev) => {
+          const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+          const next = [...prev.slides];
+          next.splice(idx + 1, 0, ...slides);
+          return { ...prev, slides: next };
+        });
+        setActiveSlideId(slides[0].id);
+        setSelectedIds([]);
+        notify(`Sequoia Pitch Deck Pro generated ${slides.length} investor slides.`);
+        return;
+      }
+      case 'academic_thesis_pack': {
+        const slides = buildAcademicThesisSlides(
+          presentation.theme,
+          presentation.dimensions,
+          presentation.title
+        );
+        commitPresentation((prev) => {
+          const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+          const next = [...prev.slides];
+          next.splice(idx + 1, 0, ...slides);
+          return { ...prev, slides: next };
+        });
+        setActiveSlideId(slides[0].id);
+        setSelectedIds([]);
+        notify(`Academic Thesis Pack generated ${slides.length} defense slides.`);
+        return;
+      }
+      case 'story_arc_studio': {
+        const slides = buildStoryArcSlides(
+          presentation.theme,
+          presentation.dimensions,
+          presentation.title
+        );
+        commitPresentation((prev) => {
+          const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+          const next = [...prev.slides];
+          next.splice(idx + 1, 0, ...slides);
+          return { ...prev, slides: next };
+        });
+        setActiveSlideId(slides[0].id);
+        setSelectedIds([]);
+        notify(`Cinematic StoryArc Builder generated ${slides.length} narrative slides.`);
+        return;
+      }
+      case 'bilingual_deck_mirror': {
+        const slides = buildBilingualMirrorSlides(presentation.theme, presentation.dimensions);
+        commitPresentation((prev) => {
+          const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+          const next = [...prev.slides];
+          next.splice(idx + 1, 0, ...slides);
+          return { ...prev, slides: next };
+        });
+        setActiveSlideId(slides[0].id);
+        setSelectedIds([]);
+        notify(`Dual-Language AR/EN Pack generated ${slides.length} bilingual slides.`);
+        return;
+      }
+      case 'data_storyteller': {
+        const slides = buildDataStorytellerSlides(presentation.theme, presentation.dimensions);
+        commitPresentation((prev) => {
+          const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+          const next = [...prev.slides];
+          next.splice(idx + 1, 0, ...slides);
+          return { ...prev, slides: next };
+        });
+        setActiveSlideId(slides[0].id);
+        setSelectedIds([]);
+        notify(`Executive KPI & Data Storyteller generated ${slides.length} analytics slides.`);
+        return;
+      }
+      case 'workshop_gamifier': {
+        const slides = buildWorkshopGamifierSlides(presentation.theme, presentation.dimensions);
+        commitPresentation((prev) => {
+          const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+          const next = [...prev.slides];
+          next.splice(idx + 1, 0, ...slides);
+          return { ...prev, slides: next };
+        });
+        setActiveSlideId(slides[0].id);
+        setSelectedIds([]);
+        notify(`Workshop & Icebreaker Pack generated ${slides.length} facilitation slides.`);
+        return;
+      }
+    }
+  };
+
+  const handleGenerateCustomDeck = (
+    options: CustomDeckGeneratorOptions,
+    mode: 'append' | 'replace'
+  ) => {
+    const generated = buildCustomTopicDeckSlides(
+      options,
+      presentation.theme,
+      presentation.dimensions
+    );
+    commitPresentation((prev) => {
+      if (mode === 'replace') {
+        return {
+          ...prev,
+          title: options.topic,
+          slides: generated,
+        };
+      }
+      const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+      const next = [...prev.slides];
+      next.splice(idx + 1, 0, ...generated);
+      return { ...prev, slides: next };
+    });
+    if (options.language === 'ar') {
+      setViewDirection('rtl');
+    }
+    setActiveSlideId(generated[0].id);
+    setSelectedIds([]);
+    notify(`SlidesAI Topic-to-Deck generated ${generated.length} slides for "${options.topic}".`);
+  };
+
   const defaultHeaderFooter: HeaderFooterConfig = presentation.headerFooter ?? {
     showSlideNumber: true,
     showDate: false,
@@ -2405,7 +2861,13 @@ export default function App() {
         lastSavedText={lastSavedText}
         onChangeTab={(tab) => {
           setActiveTab(tab);
-          if (tab !== 'draw') {
+          if (tab === 'draw') {
+            setDrawInputActive(true);
+            setDrawToolMode((prevMode) =>
+              prevMode === 'select' ? activeDrawPen?.tool ?? 'pen' : prevMode
+            );
+            setSelectedIds([]);
+          } else {
             setDrawInputActive(false);
           }
         }}
@@ -2670,6 +3132,16 @@ export default function App() {
         }}
         onClearAllInk={handleClearAllInk}
         onOpenBrandModal={() => setShowBrandModal(true)}
+        onOpenHelpModal={(section = 'guide') => setHelpModalSection(section)}
+        installedAddinIds={installedAddinIds}
+        showmasterConfig={showmasterConfig}
+        onOpenAddinsLibrary={() => setShowAddinsModal(true)}
+        onLaunchAddin={handleLaunchAddin}
+        onUpdateShowmasterConfig={(patch) =>
+          setShowmasterConfig((prev) => ({ ...prev, ...patch }))
+        }
+        onShowmasterCreateSlide={handleShowmasterCreateSlide}
+        onShowmasterInsertOverlay={handleShowmasterInsertOverlay}
         onImportPptx={handleImportPptx}
         onExportPptx={handleExportPptx}
         onSaveJsonFile={() => {
@@ -3687,6 +4159,36 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {showAddinsModal && (
+        <AddinsLibraryModal
+          installedIds={installedAddinIds}
+          onToggleInstall={handleToggleInstallAddin}
+          onLaunchAddin={handleLaunchAddin}
+          onOpenShowmasterTab={() => {
+            setActiveTab('showmaster');
+            setRibbonCollapsed(false);
+          }}
+          onClose={() => setShowAddinsModal(false)}
+        />
+      )}
+
+      {showDeckGeneratorModal && (
+        <SlideGeneratorModal
+          defaultTopic={presentation.title}
+          onGenerate={handleGenerateCustomDeck}
+          onClose={() => setShowDeckGeneratorModal(false)}
+        />
+      )}
+
+      {helpModalSection && (
+        <HelpModal
+          initialSection={helpModalSection}
+          onOpenAddinsLibrary={() => setShowAddinsModal(true)}
+          onOpenBrandModal={() => setShowBrandModal(true)}
+          onClose={() => setHelpModalSection(null)}
+        />
       )}
 
       {slideshowState.open && (

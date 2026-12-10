@@ -90,6 +90,33 @@ import {
   TRANSITION_SOUNDS,
 } from '../transitionEngine';
 import {
+  ADDIN_CATALOG,
+  buildAcademicThesisSlides,
+  buildBilingualMirrorSlides,
+  buildCustomTopicDeckSlides,
+  buildDataStorytellerSlides,
+  buildGammaDeckSlides,
+  buildLivePollElements,
+  buildLucidchartFlowElements,
+  buildOfficeTimelineElements,
+  buildPexelsPhotoGridElements,
+  buildPhetStemElements,
+  buildPitchDeckSlides,
+  buildPixtonCharacterElements,
+  buildProjectPlanElements,
+  buildQrBridgeElements,
+  buildShowmasterIntermediateSlide,
+  buildShowmasterIntroSlide,
+  buildShowmasterLowerThirdElements,
+  buildShowmasterOutroSlide,
+  buildSlidoQuizElements,
+  buildStoryArcSlides,
+  buildThinkCellBridgeElements,
+  buildWorkshopGamifierSlides,
+  DEFAULT_INSTALLED_ADDINS,
+  DEFAULT_SHOWMASTER_CONFIG,
+} from '../addinsEngine';
+import {
   DEFAULT_DRAW_PENS,
   filterStrokesByLasso,
   isPointNearStroke,
@@ -962,5 +989,86 @@ describe('Canva Design Studio, Magic Resize, Filters, & Effects', () => {
     const slideSvg = renderSlideToSvg(pres.slides[0], pres);
     expect(slideSvg).toContain('alphaRainbowInkGrad');
     expect(slideSvg).toContain('<polyline');
+  });
+
+  it('provides Add-ins Library catalog including Showmaster+++ Intro, Intermediate, Outro slides and overlays', () => {
+    expect(ADDIN_CATALOG.length).toBeGreaterThanOrEqual(8);
+    expect(DEFAULT_INSTALLED_ADDINS).toContain('showmaster_pro');
+    const showmaster = ADDIN_CATALOG.find((a) => a.id === 'showmaster_pro');
+    expect(showmaster?.name).toBe('Showmaster+++');
+    expect(showmaster?.hasRibbonTab).toBe(true);
+
+    const pres = createInitialPresentation();
+    const intro = buildShowmasterIntroSlide(pres.theme, pres.dimensions, DEFAULT_SHOWMASTER_CONFIG);
+    const inter = buildShowmasterIntermediateSlide(
+      pres.theme,
+      pres.dimensions,
+      DEFAULT_SHOWMASTER_CONFIG
+    );
+    const outro = buildShowmasterOutroSlide(pres.theme, pres.dimensions, DEFAULT_SHOWMASTER_CONFIG);
+
+    expect(intro.title).toContain('Intro');
+    expect(intro.elements.some((e) => e.type === 'text' && e.text.includes('05:00'))).toBe(true);
+    expect(inter.title).toContain('Coffee Break');
+    expect(inter.elements.some((e) => e.type === 'image' && e.alt === 'Coffee Break Icon')).toBe(true);
+    expect(outro.title).toContain('Outro');
+
+    const lowerThird = buildShowmasterLowerThirdElements(
+      pres.theme,
+      pres.dimensions,
+      DEFAULT_SHOWMASTER_CONFIG,
+      1
+    );
+    expect(lowerThird.length).toBe(4);
+
+    const planEls = buildProjectPlanElements(pres.theme, pres.dimensions, 1);
+    expect(planEls.some((e) => e.type === 'table')).toBe(true);
+
+    const qrEls = buildQrBridgeElements('https://alphaslides.studio', 'Scan', pres.theme, pres.dimensions, 1);
+    expect(qrEls.some((e) => e.type === 'image' && e.src.startsWith('data:image/svg+xml'))).toBe(true);
+
+    const pollEls = buildLivePollElements('Live Poll?', pres.theme, pres.dimensions, 1);
+    expect(pollEls.some((e) => e.type === 'chart')).toBe(true);
+
+    // Slide & Deck Generators + famous PowerPoint add-ins (28 total in catalog)
+    expect(ADDIN_CATALOG.length).toBe(28);
+    for (const famousId of ['think_cell', 'mentimeter', 'slido', 'office_timeline', 'lucidchart', 'pexels', 'noun_project', 'pixton', 'breaktime_timer', 'qr4office', 'phet_stem', 'emoji_keyboard', 'slidesai_outline', 'gamma_deck_builder', 'pitch_deck_studio', 'academic_thesis_pack', 'story_arc_studio', 'bilingual_deck_mirror', 'data_storyteller', 'workshop_gamifier']) {
+      expect(ADDIN_CATALOG.some((a) => a.id === famousId)).toBe(true);
+    }
+
+    expect(buildThinkCellBridgeElements(pres.theme, pres.dimensions, 1).some((e) => e.type === 'chart')).toBe(true);
+    expect(buildOfficeTimelineElements(pres.theme, pres.dimensions, 1).filter((e) => e.type === 'shape' && e.shapeKind === 'diamond').length).toBe(4);
+    expect(buildLucidchartFlowElements(pres.theme, pres.dimensions, 1).filter((e) => e.type === 'shape' && e.shapeKind === 'arrow_right').length).toBe(3);
+    expect(buildPexelsPhotoGridElements(pres.theme, pres.dimensions, 1).filter((e) => e.type === 'image').length).toBe(3);
+    expect(buildPixtonCharacterElements(pres.theme, pres.dimensions, 1).some((e) => e.type === 'image')).toBe(true);
+    expect(buildSlidoQuizElements(pres.theme, pres.dimensions, 1).some((e) => e.type === 'table')).toBe(true);
+    const phetEls = buildPhetStemElements(pres.theme, pres.dimensions, 1);
+    expect(phetEls.some((e) => e.type === 'chart')).toBe(true);
+    expect(phetEls.some((e) => e.type === 'equation')).toBe(true);
+
+    // Multi-slide deck generators
+    expect(buildGammaDeckSlides(pres.theme, pres.dimensions).length).toBe(5);
+    expect(buildPitchDeckSlides(pres.theme, pres.dimensions).length).toBe(6);
+    expect(buildAcademicThesisSlides(pres.theme, pres.dimensions).length).toBe(5);
+    expect(buildStoryArcSlides(pres.theme, pres.dimensions).length).toBe(4);
+    const bilingual = buildBilingualMirrorSlides(pres.theme, pres.dimensions);
+    expect(bilingual.length).toBe(3);
+    expect(bilingual[0].elements.some((e) => e.type === 'text' && e.textDirection === 'rtl')).toBe(true);
+    expect(buildDataStorytellerSlides(pres.theme, pres.dimensions).length).toBe(4);
+    expect(buildWorkshopGamifierSlides(pres.theme, pres.dimensions).length).toBe(3);
+
+    const customAr = buildCustomTopicDeckSlides(
+      {
+        topic: 'التحول الرقمي',
+        outlinePoints: ['الأهداف', 'المؤشرات', 'التنفيذ'],
+        slideCount: 6,
+        language: 'ar',
+        blueprint: 'executive',
+      },
+      pres.theme,
+      pres.dimensions
+    );
+    expect(customAr.length).toBe(6);
+    expect(customAr[0].elements.some((e) => e.type === 'text' && e.textDirection === 'rtl')).toBe(true);
   });
 });

@@ -384,8 +384,14 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   const [snapGuide, setSnapGuide] = useState<{ x?: number; y?: number }>({});
   const [liveInkStroke, setLiveInkStroke] = useState<DrawInkStroke | null>(null);
   const [liveLassoPts, setLiveLassoPts] = useState<DrawInkPoint[] | null>(null);
-  const [eraserHoverActive, setEraserHoverActive] = useState(false);
   const [replayVisibleCount, setReplayVisibleCount] = useState<number | null>(null);
+  const liveStrokeRef = useRef<DrawInkStroke | null>(null);
+  const liveLassoRef = useRef<DrawInkPoint[] | null>(null);
+  const eraserActiveRef = useRef<boolean>(false);
+  const erasedInGestureRef = useRef<Set<string>>(new Set());
+  const inkStrokeCountRef = useRef<number>((slide.inkStrokes ?? []).length);
+  inkStrokeCountRef.current = (slide.inkStrokes ?? []).length;
+
   const dragRef = useRef<{
     mode: 'move' | 'resize';
     dir?: HandleDir;
@@ -407,14 +413,29 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
     setEditingShapeId(null);
     setEditingTableCell(null);
     setShowOpacityPopover(false);
+    liveStrokeRef.current = null;
+    liveLassoRef.current = null;
+    eraserActiveRef.current = false;
+    setLiveInkStroke(null);
+    setLiveLassoPts(null);
   }, [slide.id]);
+
+  useEffect(() => {
+    if (!drawInputActive || drawToolMode === 'select') {
+      liveStrokeRef.current = null;
+      liveLassoRef.current = null;
+      eraserActiveRef.current = false;
+      setLiveInkStroke(null);
+      setLiveLassoPts(null);
+    }
+  }, [drawInputActive, drawToolMode]);
 
   useEffect(() => {
     if (!inkReplayTick) {
       setReplayVisibleCount(null);
       return;
     }
-    const total = (slide.inkStrokes ?? []).length;
+    const total = inkStrokeCountRef.current;
     if (total === 0) {
       setReplayVisibleCount(null);
       return;
@@ -431,28 +452,41 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
       }
     }, 360);
     return () => clearInterval(timer);
-  }, [inkReplayTick, slide.id, slide.inkStrokes]);
+  }, [inkReplayTick, slide.id]);
 
   const toCanvasCoords = (e: React.PointerEvent<SVGSVGElement>): DrawInkPoint => {
     const rect = e.currentTarget.getBoundingClientRect();
     return {
-      x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * width,
-      y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * height,
+      x: Math.max(0, Math.min(width, ((e.clientX - rect.left) / Math.max(1, rect.width)) * width)),
+      y: Math.max(0, Math.min(height, ((e.clientY - rect.top) / Math.max(1, rect.height)) * height)),
     };
   };
 
   const handleDrawPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!drawInputActive || drawToolMode === 'select') return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
     e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if pointer capture is unsupported
+    }
     const pt = toCanvasCoords(e);
     if (drawToolMode === 'eraser') {
-      setEraserHoverActive(true);
+      eraserActiveRef.current = true;
+      erasedInGestureRef.current.clear();
       const hit = (slide.inkStrokes ?? []).find((st) => isPointNearStroke(pt, st));
-      if (hit) onEraseInkStroke?.(hit.id);
+      if (hit) {
+        erasedInGestureRef.current.add(hit.id);
+        onEraseInkStroke?.(hit.id);
+      }
       return;
     }
     if (drawToolMode === 'lasso') {
-      setLiveLassoPts([pt]);
+      const pts = [pt];
+      liveLassoRef.current = pts;
+      setLiveLassoPts(pts);
       return;
     }
     const pen = activeDrawPen;
@@ -464,7 +498,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
       drawToolMode === 'brush'
         ? drawToolMode
         : 'pen';
-    setLiveInkStroke({
+    const nextStroke: DrawInkStroke = {
       id: `ink_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       tool: toolKind,
       color: pen?.color ?? '#111827',
@@ -472,41 +506,68 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
       opacity: pen?.opacity ?? 0.96,
       rainbow: pen?.rainbow,
       points: [pt],
-    });
+    };
+    liveStrokeRef.current = nextStroke;
+    setLiveInkStroke(nextStroke);
   };
 
   const handleDrawPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!drawInputActive || drawToolMode === 'select') return;
     const pt = toCanvasCoords(e);
-    if (drawToolMode === 'eraser' && eraserHoverActive) {
-      const hit = (slide.inkStrokes ?? []).find((st) => isPointNearStroke(pt, st));
-      if (hit) onEraseInkStroke?.(hit.id);
+    if (drawToolMode === 'eraser' && eraserActiveRef.current) {
+      const hit = (slide.inkStrokes ?? []).find(
+        (st) => !erasedInGestureRef.current.has(st.id) && isPointNearStroke(pt, st)
+      );
+      if (hit) {
+        erasedInGestureRef.current.add(hit.id);
+        onEraseInkStroke?.(hit.id);
+      }
       return;
     }
-    if (drawToolMode === 'lasso' && liveLassoPts) {
-      setLiveLassoPts((prev) => (prev ? [...prev, pt] : [pt]));
+    if (drawToolMode === 'lasso' && liveLassoRef.current) {
+      const nextPts = [...liveLassoRef.current, pt];
+      liveLassoRef.current = nextPts;
+      setLiveLassoPts(nextPts);
       return;
     }
-    if (liveInkStroke) {
-      const origin = liveInkStroke.points[0] ?? pt;
+    if (liveStrokeRef.current) {
+      const cur = liveStrokeRef.current;
+      const origin = cur.points[0] ?? pt;
       const nextPt = drawRulerOpen ? snapPointWithRuler(origin, pt, drawRulerAngle) : pt;
-      setLiveInkStroke((prev) => (prev ? { ...prev, points: [...prev.points, nextPt] } : null));
+      const updated: DrawInkStroke = {
+        ...cur,
+        points: [...cur.points, nextPt],
+      };
+      liveStrokeRef.current = updated;
+      setLiveInkStroke(updated);
     }
   };
 
-  const handleDrawPointerUp = () => {
-    if (eraserHoverActive) setEraserHoverActive(false);
-    if (liveLassoPts) {
-      const matched = filterStrokesByLasso(slide.inkStrokes ?? [], liveLassoPts);
+  const handleDrawPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    eraserActiveRef.current = false;
+    erasedInGestureRef.current.clear();
+
+    if (liveLassoRef.current) {
+      const matched = filterStrokesByLasso(slide.inkStrokes ?? [], liveLassoRef.current);
       onSelectInkIds?.(matched);
+      liveLassoRef.current = null;
       setLiveLassoPts(null);
       return;
     }
-    if (liveInkStroke) {
-      if (liveInkStroke.points.length >= 1) {
-        onCommitInkStroke?.(liveInkStroke);
-      }
+    if (liveStrokeRef.current) {
+      const finalStroke = liveStrokeRef.current;
+      liveStrokeRef.current = null;
       setLiveInkStroke(null);
+      if (finalStroke.points.length >= 1) {
+        onCommitInkStroke?.(finalStroke);
+      }
     }
   };
 
@@ -1090,11 +1151,17 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
               onPointerDown={handleDrawPointerDown}
               onPointerMove={handleDrawPointerMove}
               onPointerUp={handleDrawPointerUp}
-              onPointerLeave={handleDrawPointerUp}
-              className={`absolute inset-0 w-full h-full z-40 ${
+              onPointerCancel={handleDrawPointerUp}
+              style={{
+                pointerEvents: drawInputActive && drawToolMode !== 'select' ? 'auto' : 'none',
+                touchAction: 'none',
+              }}
+              className={`absolute inset-0 w-full h-full ${
                 drawInputActive && drawToolMode !== 'select'
-                  ? 'pointer-events-auto touch-none cursor-crosshair'
-                  : 'pointer-events-none'
+                  ? drawToolMode === 'eraser'
+                    ? 'z-[60] cursor-cell'
+                    : 'z-[60] cursor-crosshair'
+                  : 'z-40'
               }`}
             >
               <defs>
@@ -1109,7 +1176,26 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                 ? slide.inkStrokes ?? []
                 : (slide.inkStrokes ?? []).slice(0, replayVisibleCount)
               ).map((st) => {
+                if (st.points.length === 0) return null;
                 const isSelectedInk = selectedInkIds.includes(st.id);
+                const paint = st.rainbow ? 'url(#alphaCanvasRainbowGrad)' : st.color;
+                if (st.points.length === 1) {
+                  const p = st.points[0];
+                  return (
+                    <g key={st.id}>
+                      {isSelectedInk && (
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r={(st.width + 8) / 2}
+                          fill="#0B57D0"
+                          fillOpacity={0.35}
+                        />
+                      )}
+                      <circle cx={p.x} cy={p.y} r={Math.max(1.5, st.width / 2)} fill={paint} fillOpacity={st.opacity} />
+                    </g>
+                  );
+                }
                 const ptsStr = st.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
                 return (
                   <g key={st.id}>
@@ -1126,7 +1212,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                     )}
                     <polyline
                       fill="none"
-                      stroke={st.rainbow ? 'url(#alphaCanvasRainbowGrad)' : st.color}
+                      stroke={paint}
                       strokeWidth={st.width}
                       strokeOpacity={st.opacity}
                       strokeDasharray={st.tool === 'pencil' ? '1.5 1.2' : undefined}
@@ -1138,17 +1224,27 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                 );
               })}
 
-              {liveInkStroke && (
-                <polyline
-                  fill="none"
-                  stroke={liveInkStroke.rainbow ? 'url(#alphaCanvasRainbowGrad)' : liveInkStroke.color}
-                  strokeWidth={liveInkStroke.width}
-                  strokeOpacity={liveInkStroke.opacity}
-                  strokeDasharray={liveInkStroke.tool === 'pencil' ? '1.5 1.2' : undefined}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={liveInkStroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
-                />
+              {liveInkStroke && liveInkStroke.points.length > 0 && (
+                liveInkStroke.points.length === 1 ? (
+                  <circle
+                    cx={liveInkStroke.points[0].x}
+                    cy={liveInkStroke.points[0].y}
+                    r={Math.max(1.5, liveInkStroke.width / 2)}
+                    fill={liveInkStroke.rainbow ? 'url(#alphaCanvasRainbowGrad)' : liveInkStroke.color}
+                    fillOpacity={liveInkStroke.opacity}
+                  />
+                ) : (
+                  <polyline
+                    fill="none"
+                    stroke={liveInkStroke.rainbow ? 'url(#alphaCanvasRainbowGrad)' : liveInkStroke.color}
+                    strokeWidth={liveInkStroke.width}
+                    strokeOpacity={liveInkStroke.opacity}
+                    strokeDasharray={liveInkStroke.tool === 'pencil' ? '1.5 1.2' : undefined}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={liveInkStroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                  />
+                )
               )}
 
               {liveLassoPts && liveLassoPts.length > 1 && (
@@ -1166,14 +1262,14 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
             {/* Stencil Straightedge Ruler Overlay */}
             {drawRulerOpen && (
               <div
-                onPointerDown={(e) => e.stopPropagation()}
                 style={{
                   transform: `translate(-50%, -50%) rotate(${drawRulerAngle}deg)`,
                 }}
-                className="absolute left-1/2 top-1/2 w-[520px] h-11 rounded-md bg-slate-100/85 dark:bg-slate-800/85 border border-slate-400/80 shadow-md z-50 flex items-center justify-between px-3 backdrop-blur-xs select-none"
+                className="pointer-events-none absolute left-1/2 top-1/2 w-[520px] h-11 rounded-md bg-slate-100/85 dark:bg-slate-800/85 border border-slate-400/80 shadow-md z-[70] flex items-center justify-between px-3 backdrop-blur-xs select-none"
               >
-                <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-700 dark:text-slate-200">
+                <div className="pointer-events-auto flex items-center gap-1.5 text-[10px] font-mono text-slate-700 dark:text-slate-200">
                   <button
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => onChangeDrawRulerAngle?.((drawRulerAngle - 15 + 360) % 360)}
                     className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-700 hover:bg-[#9dd2ff] text-black dark:text-white"
                   >
@@ -1181,6 +1277,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                   </button>
                   <span className="font-semibold">{drawRulerAngle}°</span>
                   <button
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => onChangeDrawRulerAngle?.((drawRulerAngle + 15) % 360)}
                     className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-700 hover:bg-[#9dd2ff] text-black dark:text-white"
                   >
@@ -1196,8 +1293,9 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                   ))}
                 </div>
                 <button
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onChangeDrawRulerAngle?.(0)}
-                  className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/80 dark:bg-slate-700 hover:bg-[#9dd2ff] text-black dark:text-white"
+                  className="pointer-events-auto px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/80 dark:bg-slate-700 hover:bg-[#9dd2ff] text-black dark:text-white"
                 >
                   0°
                 </button>

@@ -264,8 +264,13 @@ export function recognizeInkAsEquation(
 
 export function renderInkStrokeSvg(stroke: DrawInkStroke): string {
   if (stroke.points.length === 0) return '';
+  const strokePaint = stroke.rainbow ? 'url(#alphaRainbowInkGrad)' : stroke.color;
+  if (stroke.points.length === 1) {
+    const p = stroke.points[0];
+    const r = Math.max(1.5, stroke.width / 2);
+    return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${strokePaint}" fill-opacity="${stroke.opacity}" />`;
+  }
   const ptsAttr = stroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   const dashAttr = stroke.tool === 'pencil' ? ' stroke-dasharray="1.5 1.2"' : '';
-  const strokePaint = stroke.rainbow ? 'url(#alphaRainbowInkGrad)' : stroke.color;
   return `<polyline fill="none" stroke="${strokePaint}" stroke-width="${stroke.width}" stroke-opacity="${stroke.opacity}" stroke-linecap="round" stroke-linejoin="round"${dashAttr} points="${ptsAttr}" />`;
 }

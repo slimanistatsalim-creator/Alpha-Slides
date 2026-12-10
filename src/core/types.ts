@@ -457,5 +457,8 @@ export type RibbonTab =
   | 'animations'
   | 'slideshow'
   | 'view'
+  | 'addins'
+  | 'showmaster'
+  | 'help'
   | 'export'
   | 'ai';

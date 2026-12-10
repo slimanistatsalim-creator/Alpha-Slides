@@ -4,6 +4,7 @@ import {
   AlignLeft,
   AlignRight,
   ArrowLeftRight,
+  Award,
   BarChart3,
   Bold,
   BookOpen,
@@ -15,6 +16,7 @@ import {
   Clipboard,
   Clock,
   Code2,
+  Coffee,
   Columns2,
   Contrast,
   Copy,
@@ -37,6 +39,7 @@ import {
   Image as ImageIcon,
   Info,
   Italic,
+  Keyboard,
   Layers,
   LayoutGrid,
   LayoutTemplate,
@@ -83,6 +86,7 @@ import {
   Strikethrough,
   Sun,
   Table2,
+  Target,
   Terminal,
   Trash2,
   Type,
@@ -144,6 +148,7 @@ import {
 import { SLIDE_LAYOUTS, SmartArtKind } from '../core/layouts';
 import { EQUATION_PRESETS } from '../core/mathRenderer';
 import { DEFAULT_DRAW_PENS, DrawPenPreset } from '../core/drawEngine';
+import { ADDIN_CATALOG, AddinId, ShowmasterConfig } from '../core/addinsEngine';
 import { mergeSlideshowSettings } from '../core/slideshowEngine';
 import { THEMES } from '../core/templates';
 import { DECK_MACROS, DeckMacroId, ZOOM_PRESETS } from '../core/viewEngine';
@@ -331,6 +336,14 @@ interface TopMenuAndRibbonProps {
   onReplayInk: () => void;
   onClearAllInk: () => void;
   onOpenBrandModal: () => void;
+  onOpenHelpModal: (section?: 'guide' | 'shortcuts' | 'about') => void;
+  installedAddinIds: AddinId[];
+  showmasterConfig: ShowmasterConfig;
+  onOpenAddinsLibrary: () => void;
+  onLaunchAddin: (id: AddinId) => void;
+  onUpdateShowmasterConfig: (patch: Partial<ShowmasterConfig>) => void;
+  onShowmasterCreateSlide: (kind: 'intro' | 'intermediate' | 'outro' | 'pack') => void;
+  onShowmasterInsertOverlay: (kind: 'lower_third' | 'countdown' | 'stage_cues') => void;
   onImportPptx: (file: File) => void;
   onExportPptx: () => void;
   onOpenJsonFile: (file: File) => void;
@@ -346,6 +359,8 @@ const RIBBON_TABS: { id: RibbonTab; label: string }[] = [
   { id: 'animations', label: 'Animations' },
   { id: 'slideshow', label: 'Slideshow' },
   { id: 'view', label: 'View' },
+  { id: 'addins', label: 'Add-ins' },
+  { id: 'help', label: 'Help' },
   { id: 'export', label: 'File & Export' },
   { id: 'ai', label: 'AI Studio' },
 ];
@@ -427,6 +442,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
     | 'view_macros'
     | 'draw_add_pen'
     | 'draw_help'
+    | 'showmaster_config'
     | null
   >(null);
   const [applyBgAllFlag, setApplyBgAllFlag] = useState(false);
@@ -539,6 +555,14 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
             <SlidersHorizontal className="w-3.5 h-3.5" /> Properties
           </button>
           <button
+            onClick={() => props.onOpenHelpModal('guide')}
+            className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#444746] dark:text-slate-300 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+            title="Help & About (developed by slimani salim)"
+            aria-label="Open Help Center"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+          <button
             onClick={props.onToggleDarkMode}
             className="w-9 h-9 inline-flex items-center justify-center rounded-full text-[#444746] dark:text-slate-300 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
             title="Toggle Light / Dark Mode"
@@ -557,24 +581,36 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
       {/* Row 2: Dedicated Ribbon Navigation Tabs + Collapse Control */}
       <div className="flex items-center justify-between gap-2 px-4 py-1.5 bg-white dark:bg-slate-900">
         <nav className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1">
-          {RIBBON_TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => {
-                setOpenMenu(null);
-                props.onChangeTab(t.id);
-                if (ribbonCollapsed) props.onToggleRibbon();
-                if (t.id === 'ai') props.onOpenAiDrawer();
-              }}
-              className={`px-3.5 h-8 text-[13px] rounded-full transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === t.id && !ribbonCollapsed
-                  ? 'bg-[#f2f0f0] text-black font-medium dark:bg-slate-800 dark:text-white'
-                  : 'text-[#444746] dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-[#f2f0f0]/60 dark:hover:bg-slate-800/70'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+          {RIBBON_TABS.flatMap((t) =>
+            t.id === 'addins' && props.installedAddinIds.includes('showmaster_pro')
+              ? [t, { id: 'showmaster' as RibbonTab, label: 'Showmaster+++' }]
+              : [t]
+          ).map((t) => {
+            const isShowmaster = t.id === 'showmaster';
+            const isActive = activeTab === t.id && !ribbonCollapsed;
+            return (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setOpenMenu(null);
+                  props.onChangeTab(t.id);
+                  if (ribbonCollapsed) props.onToggleRibbon();
+                  if (t.id === 'ai') props.onOpenAiDrawer();
+                }}
+                className={`px-3.5 h-8 text-[13px] rounded-full transition-colors whitespace-nowrap shrink-0 ${
+                  isShowmaster
+                    ? isActive
+                      ? 'bg-[#D83B01]/12 text-[#D83B01] font-semibold border-b-2 border-[#D83B01]'
+                      : 'text-[#D83B01] font-medium hover:bg-[#D83B01]/10'
+                    : isActive
+                      ? 'bg-[#f2f0f0] text-black font-medium dark:bg-slate-800 dark:text-white'
+                      : 'text-[#444746] dark:text-slate-300 hover:text-black dark:hover:text-white hover:bg-[#f2f0f0]/60 dark:hover:bg-slate-800/70'
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </nav>
 
         <button
@@ -1551,6 +1587,12 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 onClick={props.onToggleCanvaDrawer}
               />
               <RibbonBtn icon={<Sparkles className="w-3.5 h-3.5" />} label="AI Agent" onClick={props.onOpenAiDrawer} />
+              <Divider />
+              <RibbonBtn
+                icon={<LayoutGrid className="w-3.5 h-3.5 text-[#D83B01]" />}
+                label="Add-ins"
+                onClick={props.onOpenAddinsLibrary}
+              />
             </>
           );
         })()}
@@ -2318,7 +2360,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <Plus className="w-3.5 h-3.5 text-emerald-600" /> Add <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'draw_add_pen' && (
-                <div className="absolute left-0 top-9 w-64 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3 z-50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                <div className="fixed mt-1.5 w-64 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3 z-50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-[#737373]">
                     Add Custom Drawing Tool
                   </div>
@@ -2438,7 +2480,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <HelpCircle className="w-3.5 h-3.5 text-[#0b57d0]" /> Ink Help
               </button>
               {openMenu === 'draw_help' && (
-                <div className="absolute right-0 top-9 w-72 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3.5 z-50 border border-slate-200 dark:border-slate-800 space-y-2 text-xs leading-relaxed">
+                <div className="fixed right-6 mt-1.5 w-72 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3.5 z-50 border border-slate-200 dark:border-slate-800 space-y-2 text-xs leading-relaxed">
                   <div className="font-semibold text-[#1f1f1f] dark:text-white flex items-center gap-1.5">
                     <Info className="w-3.5 h-3.5 text-[#0b57d0]" /> Draw & Ink Tips
                   </div>
@@ -4177,6 +4219,262 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 </div>
               )}
             </div>
+          </>
+        )}
+
+        {activeTab === 'addins' && (
+          <>
+            <RibbonBtn
+              icon={<LayoutGrid className="w-3.5 h-3.5 text-[#D83B01]" />}
+              label="Add-ins Store"
+              onClick={props.onOpenAddinsLibrary}
+            />
+            <Divider />
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#737373] px-1 whitespace-nowrap">
+              My Add-ins:
+            </span>
+            {ADDIN_CATALOG.filter((a) => props.installedAddinIds.includes(a.id)).map((addin) => (
+              <RibbonBtn
+                key={addin.id}
+                icon={
+                  <span
+                    className="w-3.5 h-3.5 rounded-[4px] inline-flex items-center justify-center text-[8px] font-bold text-white"
+                    style={{ backgroundColor: addin.accentColor }}
+                  >
+                    +
+                  </span>
+                }
+                label={addin.shortLabel}
+                onClick={() => {
+                  if (addin.hasRibbonTab) {
+                    props.onChangeTab('showmaster');
+                  } else {
+                    props.onLaunchAddin(addin.id);
+                  }
+                }}
+              />
+            ))}
+            {props.installedAddinIds.length === 0 && (
+              <span className="text-xs text-[#737373] whitespace-nowrap">
+                No add-ins installed yet — click Add-ins Store to browse extensions.
+              </span>
+            )}
+          </>
+        )}
+
+        {activeTab === 'showmaster' && (
+          <>
+            {/* Group 1: Generate Show (Intro, Intermediate, Outro, Full Pack) */}
+            <RibbonBtn
+              icon={<Target className="w-3.5 h-3.5 text-[#D83B01]" />}
+              label="Create Intro Slide"
+              onClick={() => props.onShowmasterCreateSlide('intro')}
+            />
+            <RibbonBtn
+              icon={<Coffee className="w-3.5 h-3.5 text-[#D83B01]" />}
+              label="Create Intermediate Slide"
+              onClick={() => props.onShowmasterCreateSlide('intermediate')}
+            />
+            <RibbonBtn
+              icon={<Clock className="w-3.5 h-3.5 text-[#D83B01]" />}
+              label="Create Outro Slide"
+              onClick={() => props.onShowmasterCreateSlide('outro')}
+            />
+            <RibbonBtn
+              icon={<Sparkles className="w-3.5 h-3.5 text-[#D83B01]" />}
+              label="Full Show Pack"
+              onClick={() => props.onShowmasterCreateSlide('pack')}
+            />
+
+            <Divider />
+
+            {/* Group 2: Broadcast Overlays */}
+            <RibbonBtn
+              icon={<Type className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Lower Third"
+              onClick={() => props.onShowmasterInsertOverlay('lower_third')}
+            />
+            <RibbonBtn
+              icon={<Clock className="w-3.5 h-3.5 text-emerald-600" />}
+              label="Stage Timer"
+              onClick={() => props.onShowmasterInsertOverlay('countdown')}
+            />
+            <RibbonBtn
+              icon={<StickyNote className="w-3.5 h-3.5 text-amber-600" />}
+              label="Stage Cues"
+              onClick={() => props.onShowmasterInsertOverlay('stage_cues')}
+            />
+
+            <Divider />
+
+            {/* Group 3: Showmaster+++ Setup & PRO+++ Status */}
+            <div className="relative">
+              <button
+                onClick={() =>
+                  setOpenMenu(openMenu === 'showmaster_config' ? null : 'showmaster_config')
+                }
+                className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-full font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  openMenu === 'showmaster_config'
+                    ? 'bg-[#D83B01] text-white'
+                    : 'bg-white dark:bg-slate-800 hover:bg-[#f2f0f0] dark:hover:bg-slate-700 text-[#1f1f1f] dark:text-slate-200 elevation-card'
+                }`}
+              >
+                <span className="px-1.5 py-0.5 rounded bg-[#D83B01] text-white text-[9px] font-bold">
+                  PRO+++
+                </span>
+                <span>Showmaster+++ Setup</span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+              {openMenu === 'showmaster_config' && (
+                <div className="fixed right-6 mt-1.5 w-80 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3.5 z-50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      Showmaster+++ Broadcast Config
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                      Unlocked
+                    </span>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-[#737373] mb-0.5">
+                      Event / Show Title
+                    </label>
+                    <input
+                      value={props.showmasterConfig.showTitle}
+                      onChange={(e) => props.onUpdateShowmasterConfig({ showTitle: e.target.value })}
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-[#737373] mb-0.5">
+                        Host Name
+                      </label>
+                      <input
+                        value={props.showmasterConfig.hostName}
+                        onChange={(e) => props.onUpdateShowmasterConfig({ hostName: e.target.value })}
+                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-[#737373] mb-0.5">
+                        Host Role
+                      </label>
+                      <input
+                        value={props.showmasterConfig.hostRole}
+                        onChange={(e) => props.onUpdateShowmasterConfig({ hostRole: e.target.value })}
+                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-[#737373] mb-0.5">
+                        Intro (min)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={props.showmasterConfig.countdownMinutes}
+                        onChange={(e) =>
+                          props.onUpdateShowmasterConfig({
+                            countdownMinutes: Math.max(1, Number(e.target.value) || 5),
+                          })
+                        }
+                        className="w-full h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-[#737373] mb-0.5">
+                        Break (min)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={props.showmasterConfig.breakMinutes}
+                        onChange={(e) =>
+                          props.onUpdateShowmasterConfig({
+                            breakMinutes: Math.max(1, Number(e.target.value) || 15),
+                          })
+                        }
+                        className="w-full h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-[#737373] mb-0.5">
+                        Accent
+                      </label>
+                      <input
+                        type="color"
+                        value={props.showmasterConfig.accentColor}
+                        onChange={(e) =>
+                          props.onUpdateShowmasterConfig({ accentColor: e.target.value })
+                        }
+                        className="w-full h-8 rounded-lg cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-[#737373] mb-0.5">
+                      Outro Contact / Email
+                    </label>
+                    <input
+                      value={props.showmasterConfig.outroEmail}
+                      onChange={(e) => props.onUpdateShowmasterConfig({ outroEmail: e.target.value })}
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <RibbonBtn
+              icon={<LayoutGrid className="w-3.5 h-3.5 text-[#D83B01]" />}
+              label="More Add-ins"
+              onClick={props.onOpenAddinsLibrary}
+            />
+          </>
+        )}
+
+        {activeTab === 'help' && (
+          <>
+            <RibbonBtn
+              icon={<HelpCircle className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Help Center"
+              onClick={() => props.onOpenHelpModal('guide')}
+            />
+            <RibbonBtn
+              icon={<Keyboard className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Keyboard Shortcuts"
+              onClick={() => props.onOpenHelpModal('shortcuts')}
+            />
+            <RibbonBtn
+              icon={<Sparkles className="w-3.5 h-3.5 text-violet-600" />}
+              label="Slide Generators & Add-ins"
+              onClick={props.onOpenAddinsLibrary}
+            />
+            <Divider />
+            <RibbonBtn
+              icon={<Info className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="About Alpha Slides"
+              onClick={() => props.onOpenHelpModal('about')}
+            />
+            <RibbonBtn
+              icon={<Award className="w-3.5 h-3.5 text-amber-600" />}
+              label="Brand Showcase"
+              onClick={props.onOpenBrandModal}
+            />
+            <Divider />
+            <button
+              onClick={() => props.onOpenHelpModal('about')}
+              className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-[#e6f0ff] hover:bg-[#d7e8ff] dark:bg-sky-900/50 dark:hover:bg-sky-900/70 text-[#0b57d0] dark:text-sky-300 font-semibold whitespace-nowrap shrink-0 transition-colors"
+              title="Developer & Creator Credit"
+            >
+              <Award className="w-3.5 h-3.5" />
+              <span>developed by slimani salim</span>
+            </button>
           </>
         )}
 
