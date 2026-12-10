@@ -20,6 +20,7 @@ import {
   Copy,
   Disc,
   Download,
+  Eraser,
   EyeOff,
   FileCode2,
   FilePlus2,
@@ -31,8 +32,10 @@ import {
   Grid,
   Group,
   Hash,
+  HelpCircle,
   Highlighter,
   Image as ImageIcon,
+  Info,
   Italic,
   Layers,
   LayoutGrid,
@@ -53,7 +56,12 @@ import {
   PaintBucket,
   Paintbrush,
   Palette,
+  Pen,
+  PenTool,
+  Pencil,
   Play,
+  PlayCircle,
+  Plus,
   PlusCircle,
   Pointer,
   Presentation as PresentationIcon,
@@ -135,6 +143,7 @@ import {
 } from '../core/insertCatalog';
 import { SLIDE_LAYOUTS, SmartArtKind } from '../core/layouts';
 import { EQUATION_PRESETS } from '../core/mathRenderer';
+import { DEFAULT_DRAW_PENS, DrawPenPreset } from '../core/drawEngine';
 import { mergeSlideshowSettings } from '../core/slideshowEngine';
 import { THEMES } from '../core/templates';
 import { DECK_MACROS, DeckMacroId, ZOOM_PRESETS } from '../core/viewEngine';
@@ -154,6 +163,7 @@ import {
   AspectRatio,
   ChartKind,
   ColorDisplayMode,
+  DrawToolMode,
   ElementAnimation,
   Presentation,
   RibbonTab,
@@ -307,6 +317,20 @@ interface TopMenuAndRibbonProps {
   onToggleMoveSplit: () => void;
   onSwitchWindowFocus: (target: 'normal' | 'split' | 'outline' | 'notes') => void;
   onRunMacro: (macroId: DeckMacroId) => void;
+  drawInputActive: boolean;
+  drawToolMode: DrawToolMode;
+  drawPens: DrawPenPreset[];
+  activeDrawPenId: string;
+  drawRulerOpen: boolean;
+  onToggleDrawInput: () => void;
+  onSelectDrawTool: (mode: DrawToolMode, penId?: string) => void;
+  onAddCustomDrawPen: (pen: Omit<DrawPenPreset, 'id'>) => void;
+  onToggleDrawRuler: () => void;
+  onConvertInkToShape: () => void;
+  onConvertInkToMath: () => void;
+  onReplayInk: () => void;
+  onClearAllInk: () => void;
+  onOpenBrandModal: () => void;
   onImportPptx: (file: File) => void;
   onExportPptx: () => void;
   onOpenJsonFile: (file: File) => void;
@@ -316,6 +340,7 @@ interface TopMenuAndRibbonProps {
 const RIBBON_TABS: { id: RibbonTab; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'insert', label: 'Insert' },
+  { id: 'draw', label: 'Draw' },
   { id: 'design', label: 'Design' },
   { id: 'transitions', label: 'Transitions' },
   { id: 'animations', label: 'Animations' },
@@ -400,6 +425,8 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
     | 'view_zoom'
     | 'view_switch_win'
     | 'view_macros'
+    | 'draw_add_pen'
+    | 'draw_help'
     | null
   >(null);
   const [applyBgAllFlag, setApplyBgAllFlag] = useState(false);
@@ -408,6 +435,9 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
   const [mediaUrlDraft, setMediaUrlDraft] = useState('');
   const [customShowName, setCustomShowName] = useState('Executive Highlights');
   const [customShowSlideIds, setCustomShowSlideIds] = useState<string[]>([]);
+  const [newPenTool, setNewPenTool] = useState<'pen' | 'pencil' | 'highlighter' | 'fountain' | 'brush'>('pen');
+  const [newPenColor, setNewPenColor] = useState('#7C3AED');
+  const [newPenWidth, setNewPenWidth] = useState(4);
 
   const slideshowSettings = mergeSlideshowSettings(presentation.slideshowSettings);
   const customShows = presentation.customShows ?? [];
@@ -435,7 +465,13 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
       {/* Row 1: Brand, Document Title & Global Actions */}
       <div className="flex items-center justify-between gap-4 px-4 py-2">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <AlphaSlidesLogo size={26} showWordmark />
+          <button
+            onClick={props.onOpenBrandModal}
+            className="inline-flex items-center rounded-xl px-1.5 py-0.5 hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors text-left"
+            title="About Alpha Slides — Developed by Slimani Salim"
+          >
+            <AlphaSlidesLogo size={28} showWordmark showDeveloperCredit />
+          </button>
           <span className="text-[#737373]/40 dark:text-slate-700 shrink-0">/</span>
           <input
             type="text"
@@ -2173,6 +2209,247 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                   >
                     <Mic className="w-3.5 h-3.5 text-rose-600" /> {props.isRecordingMedia ? 'Recording...' : 'Record Audio...'}
                   </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {activeTab === 'draw' && (
+          <>
+            {/* Group 1: Input Mode */}
+            <RibbonBtn
+              icon={<PenTool className="w-3.5 h-3.5 text-rose-600" />}
+              label={props.drawInputActive ? 'Draw Active' : 'Draw'}
+              active={props.drawInputActive}
+              onClick={props.onToggleDrawInput}
+            />
+
+            <Divider />
+
+            {/* Group 2: Undo / Clear Ink */}
+            <RibbonBtn
+              icon={<Undo2 className="w-3.5 h-3.5" />}
+              label="Undo"
+              disabled={!canUndo}
+              onClick={props.onUndo}
+            />
+            <RibbonBtn
+              icon={<Redo2 className="w-3.5 h-3.5" />}
+              label="Redo"
+              disabled={!canRedo}
+              onClick={props.onRedo}
+            />
+
+            <Divider />
+
+            {/* Group 3: Drawing Tools */}
+            <RibbonBtn
+              icon={<MousePointer2 className="w-3.5 h-3.5" />}
+              label="Select"
+              active={!props.drawInputActive || props.drawToolMode === 'select'}
+              onClick={() => props.onSelectDrawTool('select')}
+            />
+            <RibbonBtn
+              icon={<Sparkles className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Lasso Select"
+              active={props.drawInputActive && props.drawToolMode === 'lasso'}
+              onClick={() => props.onSelectDrawTool('lasso')}
+            />
+            <RibbonBtn
+              icon={<Eraser className="w-3.5 h-3.5 text-rose-500" />}
+              label="Eraser"
+              active={props.drawInputActive && props.drawToolMode === 'eraser'}
+              onClick={() => props.onSelectDrawTool('eraser')}
+            />
+
+            <div className="flex items-center gap-1 px-1.5 h-8 rounded-full bg-white dark:bg-slate-800 elevation-card shrink-0">
+              {(props.drawPens.length > 0 ? props.drawPens : DEFAULT_DRAW_PENS).map((pen) => {
+                const isSelected =
+                  props.drawInputActive &&
+                  props.drawToolMode === pen.tool &&
+                  props.activeDrawPenId === pen.id;
+                const IconComp =
+                  pen.tool === 'highlighter'
+                    ? Highlighter
+                    : pen.tool === 'pencil'
+                      ? Pencil
+                      : pen.tool === 'fountain'
+                        ? PenTool
+                        : pen.tool === 'brush'
+                          ? Paintbrush
+                          : Pen;
+                return (
+                  <button
+                    key={pen.id}
+                    onClick={() => props.onSelectDrawTool(pen.tool, pen.id)}
+                    title={`${pen.label} (${pen.width}px)`}
+                    className={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-all ${
+                      isSelected
+                        ? 'ring-2 ring-[#0b57d0] bg-[#9dd2ff]/40 scale-105'
+                        : 'hover:bg-[#f2f0f0] dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span
+                      className="w-5 h-5 rounded-full inline-flex items-center justify-center text-white shadow-xs"
+                      style={{
+                        background: pen.rainbow
+                          ? 'linear-gradient(135deg, #6366F1, #EC4899, #06B6D4)'
+                          : pen.color,
+                        color: pen.color === '#FACC15' ? '#0F172A' : '#FFFFFF',
+                      }}
+                    >
+                      <IconComp className="w-3 h-3" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative">
+              <button
+                onClick={() => setOpenMenu(openMenu === 'draw_add_pen' ? null : 'draw_add_pen')}
+                className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  openMenu === 'draw_add_pen'
+                    ? 'bg-[#9dd2ff] text-black'
+                    : 'bg-white dark:bg-slate-800 hover:bg-[#f2f0f0] dark:hover:bg-slate-700 text-[#1f1f1f] dark:text-slate-200 elevation-card'
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5 text-emerald-600" /> Add <ChevronDown className="w-3 h-3" />
+              </button>
+              {openMenu === 'draw_add_pen' && (
+                <div className="absolute left-0 top-9 w-64 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3 z-50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[#737373]">
+                    Add Custom Drawing Tool
+                  </div>
+                  <select
+                    value={newPenTool}
+                    onChange={(e) =>
+                      setNewPenTool(
+                        e.target.value as 'pen' | 'pencil' | 'highlighter' | 'fountain' | 'brush'
+                      )
+                    }
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  >
+                    <option value="pen">Fine Pen</option>
+                    <option value="pencil">Graphite Pencil</option>
+                    <option value="highlighter">Highlighter</option>
+                    <option value="fountain">Fountain Pen</option>
+                    <option value="brush">Brush Pen</option>
+                  </select>
+                  <div className="flex items-center justify-between">
+                    <span>Color</span>
+                    <input
+                      type="color"
+                      value={newPenColor}
+                      onChange={(e) => setNewPenColor(e.target.value)}
+                      className="w-8 h-6 rounded cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[11px] text-[#737373] mb-1">
+                      <span>Thickness</span>
+                      <span className="font-mono">{newPenWidth}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={2}
+                      max={22}
+                      value={newPenWidth}
+                      onChange={(e) => setNewPenWidth(Number(e.target.value))}
+                      className="w-full accent-[#0b57d0]"
+                    />
+                  </div>
+                  <button
+                    onClick={() => {
+                      props.onAddCustomDrawPen({
+                        label: `Custom ${newPenTool}`,
+                        tool: newPenTool,
+                        color: newPenColor,
+                        width: newPenWidth,
+                        opacity: newPenTool === 'highlighter' ? 0.42 : 0.95,
+                      });
+                      setOpenMenu(null);
+                    }}
+                    className="w-full h-8 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black font-medium"
+                  >
+                    Add to Pen Tray
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <Divider />
+
+            {/* Group 4: Stencils */}
+            <RibbonBtn
+              icon={<Ruler className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Ruler"
+              active={props.drawRulerOpen}
+              onClick={props.onToggleDrawRuler}
+            />
+
+            <Divider />
+
+            {/* Group 5: Convert */}
+            <RibbonBtn
+              icon={<Shapes className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Ink to Shape"
+              disabled={(activeSlide.inkStrokes?.length ?? 0) === 0}
+              onClick={props.onConvertInkToShape}
+            />
+            <RibbonBtn
+              icon={<Sigma className="w-3.5 h-3.5 text-[#0b57d0]" />}
+              label="Ink to Math"
+              disabled={(activeSlide.inkStrokes?.length ?? 0) === 0}
+              onClick={props.onConvertInkToMath}
+            />
+
+            <Divider />
+
+            {/* Group 6: Replay */}
+            <RibbonBtn
+              icon={<PlayCircle className="w-3.5 h-3.5 text-emerald-600" />}
+              label="Ink Replay"
+              disabled={(activeSlide.inkStrokes?.length ?? 0) === 0}
+              onClick={props.onReplayInk}
+            />
+
+            {(activeSlide.inkStrokes?.length ?? 0) > 0 && (
+              <RibbonBtn
+                icon={<Trash2 className="w-3.5 h-3.5 text-rose-600" />}
+                label="Clear Ink"
+                onClick={props.onClearAllInk}
+              />
+            )}
+
+            <Divider />
+
+            {/* Group 7: Help */}
+            <div className="relative">
+              <button
+                onClick={() => setOpenMenu(openMenu === 'draw_help' ? null : 'draw_help')}
+                className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  openMenu === 'draw_help'
+                    ? 'bg-[#9dd2ff] text-black'
+                    : 'bg-white dark:bg-slate-800 hover:bg-[#f2f0f0] dark:hover:bg-slate-700 text-[#1f1f1f] dark:text-slate-200 elevation-card'
+                }`}
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-[#0b57d0]" /> Ink Help
+              </button>
+              {openMenu === 'draw_help' && (
+                <div className="absolute right-0 top-9 w-72 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3.5 z-50 border border-slate-200 dark:border-slate-800 space-y-2 text-xs leading-relaxed">
+                  <div className="font-semibold text-[#1f1f1f] dark:text-white flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-[#0b57d0]" /> Draw & Ink Tips
+                  </div>
+                  <p className="text-[#444746] dark:text-slate-300">
+                    Pick any Pen, Pencil, Highlighter, Fountain Pen, or Brush from the tray to sketch directly on the slide.
+                  </p>
+                  <ul className="list-disc pl-4 space-y-1 text-[#737373] dark:text-slate-400">
+                    <li>Use <strong>Ruler</strong> to lock strokes cleanly to any degree angle.</li>
+                    <li>Circle ink with <strong>Lasso Select</strong> before clicking <strong>Ink to Shape</strong> or <strong>Ink to Math</strong>.</li>
+                    <li>Click <strong>Ink Replay</strong> to animate strokes in sequence.</li>
+                  </ul>
                 </div>
               )}
             </div>

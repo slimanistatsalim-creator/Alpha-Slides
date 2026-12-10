@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
+import { AlphaSlidesLogo } from './components/AlphaSlidesLogo';
 import { AnimationPane } from './components/AnimationPane';
 import { CanvaStudioDrawer } from './components/CanvaStudioDrawer';
 import { ChartDataEditorModal } from './components/ChartRenderer';
@@ -67,6 +68,12 @@ import {
   reorderElementAnimation,
 } from './core/animationEngine';
 import {
+  DEFAULT_DRAW_PENS,
+  DrawPenPreset,
+  recognizeInkAsEquation,
+  recognizeInkAsShape,
+} from './core/drawEngine';
+import {
   downloadBinaryFile,
   exportPresentationAsPdf,
   exportSlideAsImage,
@@ -105,6 +112,8 @@ import {
   ChartElement,
   ChartKind,
   ColorDisplayMode,
+  DrawInkStroke,
+  DrawToolMode,
   ElementAnimation,
   HandoutSlidesPerPage,
   HeaderFooterConfig,
@@ -186,11 +195,20 @@ export default function App() {
   const [showProjectsModal, setShowProjectsModal] = useState<boolean>(false);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
   const [showRustModal, setShowRustModal] = useState<boolean>(false);
+  const [showBrandModal, setShowBrandModal] = useState<boolean>(false);
   const [showFindReplace, setShowFindReplace] = useState<boolean>(false);
   const [showHeaderFooter, setShowHeaderFooter] = useState<boolean>(false);
   const [showCustomSize, setShowCustomSize] = useState<boolean>(false);
   const [showCommentsDrawer, setShowCommentsDrawer] = useState<boolean>(false);
   const [commentDraft, setCommentDraft] = useState<string>('');
+  const [drawInputActive, setDrawInputActive] = useState<boolean>(false);
+  const [drawToolMode, setDrawToolMode] = useState<DrawToolMode>('select');
+  const [drawPens, setDrawPens] = useState<DrawPenPreset[]>(DEFAULT_DRAW_PENS);
+  const [activeDrawPenId, setActiveDrawPenId] = useState<string>('pen_black');
+  const [drawRulerOpen, setDrawRulerOpen] = useState<boolean>(false);
+  const [drawRulerAngle, setDrawRulerAngle] = useState<number>(0);
+  const [inkReplayTick, setInkReplayTick] = useState<number>(0);
+  const [selectedInkIds, setSelectedInkIds] = useState<string[]>([]);
   const [isRecordingMedia, setIsRecordingMedia] = useState<boolean>(false);
   const activeRecorderRef = useRef<{
     recorder: MediaRecorder;
@@ -2233,6 +2251,125 @@ export default function App() {
     notify('Converted image into slide background.');
   };
 
+  const activeDrawPen = useMemo(
+    () => drawPens.find((p) => p.id === activeDrawPenId) ?? drawPens[0],
+    [drawPens, activeDrawPenId]
+  );
+
+  const handleCommitInkStroke = useCallback(
+    (stroke: DrawInkStroke) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id
+            ? { ...s, inkStrokes: [...(s.inkStrokes ?? []), stroke] }
+            : s
+        ),
+      }));
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const handleEraseInkStroke = useCallback(
+    (strokeId: string) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id
+            ? { ...s, inkStrokes: (s.inkStrokes ?? []).filter((st) => st.id !== strokeId) }
+            : s
+        ),
+      }));
+      setSelectedInkIds((prev) => prev.filter((id) => id !== strokeId));
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const handleConvertInkToShape = () => {
+    const strokes = activeSlide.inkStrokes ?? [];
+    if (strokes.length === 0) {
+      notify('Draw a stroke on the slide first to convert ink to a shape.');
+      return;
+    }
+    const selectedSet = new Set(selectedInkIds);
+    const chosen = strokes.filter((s) => selectedSet.has(s.id));
+    const targetStroke = chosen.length > 0 ? chosen[chosen.length - 1] : strokes[strokes.length - 1];
+    const removeIds = new Set(chosen.length > 0 ? chosen.map((s) => s.id) : [targetStroke.id]);
+    const shapeEl = recognizeInkAsShape(
+      targetStroke,
+      nextId('shape'),
+      activeSlide.elements.length + 1,
+      presentation.theme.accent
+    );
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? {
+              ...s,
+              inkStrokes: (s.inkStrokes ?? []).filter((st) => !removeIds.has(st.id)),
+              elements: [...s.elements, shapeEl],
+            }
+          : s
+      ),
+    }));
+    setSelectedInkIds([]);
+    setSelectedIds([shapeEl.id]);
+    setDrawToolMode('select');
+    setDrawInputActive(false);
+    notify(`Converted ink stroke into editable ${shapeEl.shapeKind.replace('_', ' ')} shape.`);
+  };
+
+  const handleConvertInkToMath = () => {
+    const strokes = activeSlide.inkStrokes ?? [];
+    if (strokes.length === 0) {
+      notify('Write on the slide first to convert ink to an equation.');
+      return;
+    }
+    const selectedSet = new Set(selectedInkIds);
+    const chosen = strokes.filter((s) => selectedSet.has(s.id));
+    const targetStrokes = chosen.length > 0 ? chosen : strokes;
+    const removeIds = new Set(targetStrokes.map((s) => s.id));
+    const eqEl = recognizeInkAsEquation(
+      targetStrokes,
+      nextId('eq'),
+      activeSlide.elements.length + 1,
+      presentation.theme.primaryText,
+      'transparent'
+    );
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? {
+              ...s,
+              inkStrokes: (s.inkStrokes ?? []).filter((st) => !removeIds.has(st.id)),
+              elements: [...s.elements, eqEl],
+            }
+          : s
+      ),
+    }));
+    setSelectedInkIds([]);
+    setSelectedIds([eqEl.id]);
+    setDrawToolMode('select');
+    setDrawInputActive(false);
+    notify('Converted handwritten ink into an editable math equation.');
+  };
+
+  const handleClearAllInk = () => {
+    const count = activeSlide.inkStrokes?.length ?? 0;
+    if (count === 0) {
+      notify('No ink strokes on the current slide.');
+      return;
+    }
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => (s.id === activeSlide.id ? { ...s, inkStrokes: [] } : s)),
+    }));
+    setSelectedInkIds([]);
+    notify(`Cleared ${count} ink stroke(s) from Slide ${activeSlideIndex + 1}.`);
+  };
+
   const defaultHeaderFooter: HeaderFooterConfig = presentation.headerFooter ?? {
     showSlideNumber: true,
     showDate: false,
@@ -2266,7 +2403,12 @@ export default function App() {
         canReorderAnimationLater={selectedAnimIdx >= 0 && selectedAnimIdx < activeAnimSchedule.ordered.length - 1}
         isSaving={isSaving}
         lastSavedText={lastSavedText}
-        onChangeTab={setActiveTab}
+        onChangeTab={(tab) => {
+          setActiveTab(tab);
+          if (tab !== 'draw') {
+            setDrawInputActive(false);
+          }
+        }}
         onUpdateTitle={(title) => commitPresentation((p) => ({ ...p, title }))}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         onUndo={handleUndo}
@@ -2485,6 +2627,49 @@ export default function App() {
           });
           if (summary) notify(summary);
         }}
+        drawInputActive={drawInputActive}
+        drawToolMode={drawToolMode}
+        drawPens={drawPens}
+        activeDrawPenId={activeDrawPenId}
+        drawRulerOpen={drawRulerOpen}
+        onToggleDrawInput={() => {
+          setDrawInputActive((prev) => {
+            const next = !prev;
+            if (next && drawToolMode === 'select') {
+              setDrawToolMode(activeDrawPen?.tool ?? 'pen');
+            } else if (!next) {
+              setDrawToolMode('select');
+            }
+            return next;
+          });
+        }}
+        onSelectDrawTool={(mode, penId) => {
+          setDrawToolMode(mode);
+          if (penId) setActiveDrawPenId(penId);
+          setDrawInputActive(mode !== 'select');
+          if (mode !== 'select') setSelectedIds([]);
+        }}
+        onAddCustomDrawPen={(penSpec) => {
+          const newPen: DrawPenPreset = { id: nextId('pen'), ...penSpec };
+          setDrawPens((prev) => [...prev, newPen]);
+          setActiveDrawPenId(newPen.id);
+          setDrawToolMode(newPen.tool);
+          setDrawInputActive(true);
+          notify(`Added "${newPen.label}" to Draw toolbox.`);
+        }}
+        onToggleDrawRuler={() => setDrawRulerOpen((v) => !v)}
+        onConvertInkToShape={handleConvertInkToShape}
+        onConvertInkToMath={handleConvertInkToMath}
+        onReplayInk={() => {
+          if ((activeSlide.inkStrokes?.length ?? 0) === 0) {
+            notify('Draw one or more strokes first to replay ink.');
+            return;
+          }
+          setInkReplayTick((t) => t + 1);
+          notify('Replaying slide ink strokes...');
+        }}
+        onClearAllInk={handleClearAllInk}
+        onOpenBrandModal={() => setShowBrandModal(true)}
         onImportPptx={handleImportPptx}
         onExportPptx={handleExportPptx}
         onSaveJsonFile={() => {
@@ -2805,6 +2990,17 @@ export default function App() {
                 showRulers={showRulers}
                 showGuides={showGuides}
                 colorDisplayMode={colorDisplayMode}
+                drawInputActive={drawInputActive}
+                drawToolMode={drawToolMode}
+                activeDrawPen={activeDrawPen}
+                drawRulerOpen={drawRulerOpen}
+                drawRulerAngle={drawRulerAngle}
+                onChangeDrawRulerAngle={setDrawRulerAngle}
+                inkReplayTick={inkReplayTick}
+                selectedInkIds={selectedInkIds}
+                onSelectInkIds={setSelectedInkIds}
+                onCommitInkStroke={handleCommitInkStroke}
+                onEraseInkStroke={handleEraseInkStroke}
                 selectedIds={selectedIds}
                 animPreviewTick={animPreviewTick}
                 animPreviewTargetId={animPreviewTargetId}
@@ -3119,6 +3315,14 @@ export default function App() {
           </span>
           <span aria-hidden="true" className="hidden md:inline">·</span>
           <span className="hidden md:inline">{presentation.theme.name}</span>
+          <span aria-hidden="true" className="hidden lg:inline">·</span>
+          <button
+            onClick={() => setShowBrandModal(true)}
+            className="hidden lg:inline-flex items-center gap-1 text-[#0b57d0] dark:text-sky-400 hover:underline font-medium"
+            title="About Alpha Slides & Developer Credit"
+          >
+            Developed by Slimani Salim
+          </button>
         </div>
 
         {/* Workspace Window Visibility Dock */}
@@ -3403,6 +3607,87 @@ export default function App() {
       )}
 
       {showRustModal && <RustArchitectureModal onClose={() => setShowRustModal(false)} />}
+
+      {showBrandModal && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl rounded-[28px] bg-white dark:bg-slate-900 shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
+            <div className="relative">
+              <img
+                src="/src/assets/images/alpha_slides_banner_1796906729762.jpg"
+                alt="Alpha Slides Banner"
+                referrerPolicy="no-referrer"
+                className="w-full h-56 object-cover"
+              />
+              <button
+                onClick={() => setShowBrandModal(false)}
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white inline-flex items-center justify-center transition-colors"
+                aria-label="Close Brand Showcase"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent" />
+              <div className="absolute bottom-3 left-5 flex items-center gap-3">
+                <AlphaSlidesLogo size={46} />
+                <div className="text-white">
+                  <h2 className="text-lg font-bold tracking-tight leading-tight">Alpha Slides</h2>
+                  <p className="text-xs text-sky-200 font-medium">
+                    Design at Speed. Present with Precision.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                    Creator & Architect
+                  </div>
+                  <div className="text-base font-bold text-slate-900 dark:text-white">
+                    Developed by Slimani Salim
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-[#e6f0ff] dark:bg-sky-900/40 text-[#0b57d0] dark:text-sky-300 text-xs font-semibold">
+                  Presentation & Data Visualization Studio
+                </span>
+              </div>
+
+              <p className="text-xs leading-relaxed text-[#444746] dark:text-slate-300">
+                Alpha Slides unifies PowerPoint-grade slide engineering, Canva-inspired visual craft,
+                freehand ink &amp; math conversion, live statistical charting, and AI deck generation
+                in a single responsive studio with full Open XML (.pptx), PDF, SVG, and PNG exports.
+              </p>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                {[
+                  'AI Deck Studio (1–35 Slides)',
+                  'Draw, Ruler & Ink-to-Math',
+                  'Statistical Charts & Stats Engine',
+                  'Animations & Morph Transitions',
+                  'Presenter View & Rehearsal',
+                  'Open XML .pptx & SQLite Sync',
+                ].map((feat) => (
+                  <div
+                    key={feat}
+                    className="px-3 py-2 rounded-xl bg-[#faf9f9] dark:bg-slate-800/70 text-[#1f1f1f] dark:text-slate-200 font-medium"
+                  >
+                    {feat}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  onClick={() => setShowBrandModal(false)}
+                  className="px-5 h-9 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black dark:bg-sky-400 dark:text-slate-950 font-semibold text-xs transition-colors"
+                >
+                  Back to Studio
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {slideshowState.open && (
         <SlideshowModal

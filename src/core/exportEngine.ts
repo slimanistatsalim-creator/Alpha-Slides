@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { renderChartSvgContent } from './chartEngine';
+import { renderInkStrokeSvg } from './drawEngine';
 import { formatLatexToUnicode } from './mathRenderer';
 import { buildShapeSvgInner } from './shapeGeometry';
 import { Presentation, Slide } from './types';
@@ -159,6 +160,12 @@ export function renderSlideToSvg(slide: Slide, presentation: Presentation): stri
     <filter id="alphaDropShadow" x="-15%" y="-15%" width="135%" height="135%">
       <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.18"/>
     </filter>
+    <linearGradient id="alphaRainbowInkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="35%" stop-color="#EC4899"/>
+      <stop offset="70%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
     ${
       gradColors
         ? `<linearGradient id="slideBgGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${esc(gradColors.c1)}"/><stop offset="100%" stop-color="${esc(gradColors.c2)}"/></linearGradient>`
@@ -173,11 +180,14 @@ export function renderSlideToSvg(slide: Slide, presentation: Presentation): stri
         : '')
     : '';
 
+  const inkLayer = (slide.inkStrokes ?? []).map((st) => renderInkStrokeSvg(st)).join('\n  ');
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
   ${defs}
   <rect x="0" y="0" width="${width}" height="${height}" fill="${gradColors ? 'url(#slideBgGrad)' : esc(slide.backgroundColor || '#FFFFFF')}"/>
   ${bgImageLayer}
   ${elementFragments}
+  ${inkLayer}
   ${hfFragments.join('\n  ')}
 </svg>`;
 }

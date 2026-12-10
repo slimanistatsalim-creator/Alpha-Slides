@@ -21,9 +21,18 @@ import {
 } from '../core/animationEngine';
 import { getImageFilterCss, getImageFrameStyle, getTextEffectStyle } from '../core/canvaCatalog';
 import { formatLatexToUnicode } from '../core/mathRenderer';
+import {
+  DrawPenPreset,
+  filterStrokesByLasso,
+  isPointNearStroke,
+  snapPointWithRuler,
+} from '../core/drawEngine';
 import { resolveTransitionCss } from '../core/transitionEngine';
 import {
   ColorDisplayMode,
+  DrawInkPoint,
+  DrawInkStroke,
+  DrawToolMode,
   ImageElement,
   Presentation,
   ShapeElement,
@@ -43,6 +52,17 @@ interface SlideCanvasProps {
   showRulers?: boolean;
   showGuides?: boolean;
   colorDisplayMode?: ColorDisplayMode;
+  drawInputActive?: boolean;
+  drawToolMode?: DrawToolMode;
+  activeDrawPen?: DrawPenPreset;
+  drawRulerOpen?: boolean;
+  drawRulerAngle?: number;
+  onChangeDrawRulerAngle?: (angleDeg: number) => void;
+  inkReplayTick?: number;
+  selectedInkIds?: string[];
+  onSelectInkIds?: (ids: string[]) => void;
+  onCommitInkStroke?: (stroke: DrawInkStroke) => void;
+  onEraseInkStroke?: (strokeId: string) => void;
   selectedIds: string[];
   animPreviewTick: number;
   animPreviewTargetId?: string | null;
@@ -328,6 +348,17 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   showRulers = false,
   showGuides = false,
   colorDisplayMode = 'color',
+  drawInputActive = false,
+  drawToolMode = 'select',
+  activeDrawPen,
+  drawRulerOpen = false,
+  drawRulerAngle = 0,
+  onChangeDrawRulerAngle,
+  inkReplayTick = 0,
+  selectedInkIds = [],
+  onSelectInkIds,
+  onCommitInkStroke,
+  onEraseInkStroke,
   selectedIds,
   animPreviewTick,
   animPreviewTargetId = null,
@@ -351,6 +382,10 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   const [editingTableCell, setEditingTableCell] = useState<{ elId: string; r: number; c: number } | null>(null);
   const [showOpacityPopover, setShowOpacityPopover] = useState(false);
   const [snapGuide, setSnapGuide] = useState<{ x?: number; y?: number }>({});
+  const [liveInkStroke, setLiveInkStroke] = useState<DrawInkStroke | null>(null);
+  const [liveLassoPts, setLiveLassoPts] = useState<DrawInkPoint[] | null>(null);
+  const [eraserHoverActive, setEraserHoverActive] = useState(false);
+  const [replayVisibleCount, setReplayVisibleCount] = useState<number | null>(null);
   const dragRef = useRef<{
     mode: 'move' | 'resize';
     dir?: HandleDir;
@@ -373,6 +408,107 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
     setEditingTableCell(null);
     setShowOpacityPopover(false);
   }, [slide.id]);
+
+  useEffect(() => {
+    if (!inkReplayTick) {
+      setReplayVisibleCount(null);
+      return;
+    }
+    const total = (slide.inkStrokes ?? []).length;
+    if (total === 0) {
+      setReplayVisibleCount(null);
+      return;
+    }
+    setReplayVisibleCount(0);
+    let current = 0;
+    const timer = setInterval(() => {
+      current += 1;
+      if (current >= total) {
+        setReplayVisibleCount(null);
+        clearInterval(timer);
+      } else {
+        setReplayVisibleCount(current);
+      }
+    }, 360);
+    return () => clearInterval(timer);
+  }, [inkReplayTick, slide.id, slide.inkStrokes]);
+
+  const toCanvasCoords = (e: React.PointerEvent<SVGSVGElement>): DrawInkPoint => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * width,
+      y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * height,
+    };
+  };
+
+  const handleDrawPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!drawInputActive || drawToolMode === 'select') return;
+    e.stopPropagation();
+    const pt = toCanvasCoords(e);
+    if (drawToolMode === 'eraser') {
+      setEraserHoverActive(true);
+      const hit = (slide.inkStrokes ?? []).find((st) => isPointNearStroke(pt, st));
+      if (hit) onEraseInkStroke?.(hit.id);
+      return;
+    }
+    if (drawToolMode === 'lasso') {
+      setLiveLassoPts([pt]);
+      return;
+    }
+    const pen = activeDrawPen;
+    const toolKind =
+      drawToolMode === 'pen' ||
+      drawToolMode === 'pencil' ||
+      drawToolMode === 'highlighter' ||
+      drawToolMode === 'fountain' ||
+      drawToolMode === 'brush'
+        ? drawToolMode
+        : 'pen';
+    setLiveInkStroke({
+      id: `ink_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      tool: toolKind,
+      color: pen?.color ?? '#111827',
+      width: pen?.width ?? 3.2,
+      opacity: pen?.opacity ?? 0.96,
+      rainbow: pen?.rainbow,
+      points: [pt],
+    });
+  };
+
+  const handleDrawPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!drawInputActive || drawToolMode === 'select') return;
+    const pt = toCanvasCoords(e);
+    if (drawToolMode === 'eraser' && eraserHoverActive) {
+      const hit = (slide.inkStrokes ?? []).find((st) => isPointNearStroke(pt, st));
+      if (hit) onEraseInkStroke?.(hit.id);
+      return;
+    }
+    if (drawToolMode === 'lasso' && liveLassoPts) {
+      setLiveLassoPts((prev) => (prev ? [...prev, pt] : [pt]));
+      return;
+    }
+    if (liveInkStroke) {
+      const origin = liveInkStroke.points[0] ?? pt;
+      const nextPt = drawRulerOpen ? snapPointWithRuler(origin, pt, drawRulerAngle) : pt;
+      setLiveInkStroke((prev) => (prev ? { ...prev, points: [...prev.points, nextPt] } : null));
+    }
+  };
+
+  const handleDrawPointerUp = () => {
+    if (eraserHoverActive) setEraserHoverActive(false);
+    if (liveLassoPts) {
+      const matched = filterStrokesByLasso(slide.inkStrokes ?? [], liveLassoPts);
+      onSelectInkIds?.(matched);
+      setLiveLassoPts(null);
+      return;
+    }
+    if (liveInkStroke) {
+      if (liveInkStroke.points.length >= 1) {
+        onCommitInkStroke?.(liveInkStroke);
+      }
+      setLiveInkStroke(null);
+    }
+  };
 
   useEffect(() => {
     setShowOpacityPopover(false);
@@ -945,6 +1081,126 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                 <span>{hf.showDate ? hf.dateText : ''}</span>
                 <span>{hf.showFooter ? hf.footerText : ''}</span>
                 <span className="font-mono tabular-nums">{hf.showSlideNumber ? slideIndex + 1 : ''}</span>
+              </div>
+            )}
+
+            {/* Persistent Draw Ink Strokes & Interactive Draw Overlay */}
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              onPointerDown={handleDrawPointerDown}
+              onPointerMove={handleDrawPointerMove}
+              onPointerUp={handleDrawPointerUp}
+              onPointerLeave={handleDrawPointerUp}
+              className={`absolute inset-0 w-full h-full z-40 ${
+                drawInputActive && drawToolMode !== 'select'
+                  ? 'pointer-events-auto touch-none cursor-crosshair'
+                  : 'pointer-events-none'
+              }`}
+            >
+              <defs>
+                <linearGradient id="alphaCanvasRainbowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#6366F1" />
+                  <stop offset="35%" stopColor="#EC4899" />
+                  <stop offset="70%" stopColor="#06B6D4" />
+                  <stop offset="100%" stopColor="#10B981" />
+                </linearGradient>
+              </defs>
+              {(replayVisibleCount === null
+                ? slide.inkStrokes ?? []
+                : (slide.inkStrokes ?? []).slice(0, replayVisibleCount)
+              ).map((st) => {
+                const isSelectedInk = selectedInkIds.includes(st.id);
+                const ptsStr = st.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+                return (
+                  <g key={st.id}>
+                    {isSelectedInk && (
+                      <polyline
+                        fill="none"
+                        stroke="#0B57D0"
+                        strokeWidth={st.width + 8}
+                        strokeOpacity={0.35}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        points={ptsStr}
+                      />
+                    )}
+                    <polyline
+                      fill="none"
+                      stroke={st.rainbow ? 'url(#alphaCanvasRainbowGrad)' : st.color}
+                      strokeWidth={st.width}
+                      strokeOpacity={st.opacity}
+                      strokeDasharray={st.tool === 'pencil' ? '1.5 1.2' : undefined}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={ptsStr}
+                    />
+                  </g>
+                );
+              })}
+
+              {liveInkStroke && (
+                <polyline
+                  fill="none"
+                  stroke={liveInkStroke.rainbow ? 'url(#alphaCanvasRainbowGrad)' : liveInkStroke.color}
+                  strokeWidth={liveInkStroke.width}
+                  strokeOpacity={liveInkStroke.opacity}
+                  strokeDasharray={liveInkStroke.tool === 'pencil' ? '1.5 1.2' : undefined}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={liveInkStroke.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                />
+              )}
+
+              {liveLassoPts && liveLassoPts.length > 1 && (
+                <polygon
+                  fill="#9dd2ff"
+                  fillOpacity={0.18}
+                  stroke="#0B57D0"
+                  strokeWidth={2}
+                  strokeDasharray="6 4"
+                  points={liveLassoPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                />
+              )}
+            </svg>
+
+            {/* Stencil Straightedge Ruler Overlay */}
+            {drawRulerOpen && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                style={{
+                  transform: `translate(-50%, -50%) rotate(${drawRulerAngle}deg)`,
+                }}
+                className="absolute left-1/2 top-1/2 w-[520px] h-11 rounded-md bg-slate-100/85 dark:bg-slate-800/85 border border-slate-400/80 shadow-md z-50 flex items-center justify-between px-3 backdrop-blur-xs select-none"
+              >
+                <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-700 dark:text-slate-200">
+                  <button
+                    onClick={() => onChangeDrawRulerAngle?.((drawRulerAngle - 15 + 360) % 360)}
+                    className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-700 hover:bg-[#9dd2ff] text-black dark:text-white"
+                  >
+                    -15°
+                  </button>
+                  <span className="font-semibold">{drawRulerAngle}°</span>
+                  <button
+                    onClick={() => onChangeDrawRulerAngle?.((drawRulerAngle + 15) % 360)}
+                    className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-slate-700 hover:bg-[#9dd2ff] text-black dark:text-white"
+                  >
+                    +15°
+                  </button>
+                </div>
+                <div className="flex-1 mx-3 h-3 border-t border-slate-500/60 flex justify-between">
+                  {Array.from({ length: 13 }).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className={`w-px bg-slate-600/70 ${idx % 4 === 0 ? 'h-3' : 'h-1.5'}`}
+                    />
+                  ))}
+                </div>
+                <button
+                  onClick={() => onChangeDrawRulerAngle?.(0)}
+                  className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/80 dark:bg-slate-700 hover:bg-[#9dd2ff] text-black dark:text-white"
+                >
+                  0°
+                </button>
               </div>
             )}
           </div>

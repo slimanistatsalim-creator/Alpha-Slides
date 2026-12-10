@@ -90,13 +90,22 @@ import {
   TRANSITION_SOUNDS,
 } from '../transitionEngine';
 import {
+  DEFAULT_DRAW_PENS,
+  filterStrokesByLasso,
+  isPointNearStroke,
+  recognizeInkAsEquation,
+  recognizeInkAsShape,
+  renderInkStrokeSvg,
+  snapPointWithRuler,
+} from '../drawEngine';
+import {
   computeFitToWindowZoom,
   DECK_MACROS,
   getColorModeFilterCss,
   runDeckMacro,
   ZOOM_PRESETS,
 } from '../viewEngine';
-import { ShapeKind } from '../types';
+import { DrawInkStroke, ShapeKind } from '../types';
 
 describe('Presentation Core & Templates', () => {
   it('initializes showcase presentation with 16:9 dimensions and multiple slides', () => {
@@ -883,5 +892,75 @@ describe('Canva Design Studio, Magic Resize, Filters, & Effects', () => {
 
     const faded = runDeckMacro(numbered.presentation, 'reset_transitions_fade');
     expect(faded.presentation.slides.every((s) => s.transition.kind === 'fade')).toBe(true);
+  });
+
+  it('supports Draw ink presets, ruler snapping, eraser hit-testing, lasso selection, ink conversion, and SVG rendering', () => {
+    expect(DEFAULT_DRAW_PENS.length).toBe(7);
+
+    // Ruler snap at 0 deg keeps horizontal alignment
+    const snapped = snapPointWithRuler({ x: 100, y: 200 }, { x: 250, y: 245 }, 0);
+    expect(snapped.x).toBeCloseTo(250);
+    expect(snapped.y).toBeCloseTo(200);
+
+    // Circular points -> recognized as ellipse
+    const circlePts = Array.from({ length: 24 }, (_, idx) => {
+      const a = (idx / 24) * Math.PI * 2;
+      return { x: 200 + Math.cos(a) * 60, y: 200 + Math.sin(a) * 60 };
+    });
+    const circleStroke: DrawInkStroke = {
+      id: 'ink_circle',
+      tool: 'pen',
+      color: '#0B57D0',
+      width: 3,
+      opacity: 0.95,
+      points: circlePts,
+    };
+
+    expect(isPointNearStroke({ x: 260, y: 200 }, circleStroke)).toBe(true);
+    expect(isPointNearStroke({ x: 500, y: 500 }, circleStroke)).toBe(false);
+
+    const lassoMatched = filterStrokesByLasso(
+      [circleStroke],
+      [
+        { x: 120, y: 120 },
+        { x: 280, y: 120 },
+        { x: 280, y: 280 },
+        { x: 120, y: 280 },
+      ]
+    );
+    expect(lassoMatched).toEqual(['ink_circle']);
+
+    const recognizedShape = recognizeInkAsShape(circleStroke, 'shape_ink', 5, '#2563EB');
+    expect(recognizedShape.shapeKind).toBe('ellipse');
+    expect(recognizedShape.width).toBeGreaterThanOrEqual(100);
+
+    // Straight line points -> recognized as arrow_right
+    const lineStroke: DrawInkStroke = {
+      id: 'ink_line',
+      tool: 'fountain',
+      color: '#111827',
+      width: 4,
+      opacity: 1,
+      points: [
+        { x: 50, y: 100 },
+        { x: 250, y: 100 },
+      ],
+    };
+    const arrowShape = recognizeInkAsShape(lineStroke, 'shape_arrow', 6, '#2563EB');
+    expect(arrowShape.shapeKind).toBe('arrow_right');
+
+    const eq = recognizeInkAsEquation([lineStroke], 'eq_ink', 7, '#0F172A', 'transparent');
+    expect(eq.type).toBe('equation');
+    expect(eq.latex.length).toBeGreaterThan(3);
+
+    const inkSvg = renderInkStrokeSvg(circleStroke);
+    expect(inkSvg).toContain('<polyline');
+    expect(inkSvg).toContain('stroke="#0B57D0"');
+
+    const pres = createInitialPresentation();
+    pres.slides[0].inkStrokes = [circleStroke];
+    const slideSvg = renderSlideToSvg(pres.slides[0], pres);
+    expect(slideSvg).toContain('alphaRainbowInkGrad');
+    expect(slideSvg).toContain('<polyline');
   });
 });

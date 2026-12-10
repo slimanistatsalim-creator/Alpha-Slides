@@ -333,6 +333,31 @@ export interface SlideComment {
   createdAt: string;
 }
 
+export type DrawToolMode =
+  | 'select'
+  | 'lasso'
+  | 'eraser'
+  | 'pen'
+  | 'pencil'
+  | 'highlighter'
+  | 'fountain'
+  | 'brush';
+
+export interface DrawInkPoint {
+  x: number;
+  y: number;
+}
+
+export interface DrawInkStroke {
+  id: string;
+  tool: Exclude<DrawToolMode, 'select' | 'lasso' | 'eraser'>;
+  color: string;
+  width: number;
+  opacity: number;
+  points: DrawInkPoint[];
+  rainbow?: boolean;
+}
+
 export interface Slide {
   id: string;
   title: string;
@@ -345,6 +370,7 @@ export interface Slide {
   transition: SlideTransition;
   notes: string;
   comments?: SlideComment[];
+  inkStrokes?: DrawInkStroke[];
   elements: SlideElement[];
 }
 
@@ -425,6 +451,7 @@ export type HandoutSlidesPerPage = 1 | 2 | 3 | 4 | 6;
 export type RibbonTab =
   | 'home'
   | 'insert'
+  | 'draw'
   | 'design'
   | 'transitions'
   | 'animations'
