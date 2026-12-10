@@ -98,10 +98,10 @@ export const DEFAULT_INSTALLED_ADDINS: AddinId[] = [
 export const ADDIN_CATALOG: AddinDefinition[] = [
   {
     id: 'showmaster_pro',
-    name: 'Showmaster+++',
-    shortLabel: 'Showmaster+++',
+    name: 'Slidemaster',
+    shortLabel: 'Slidemaster',
     editionBadge: 'PRO+++',
-    publisher: 'Showmaster Broadcast Suite',
+    publisher: 'Slidemaster Broadcast Suite',
     rating: '4.9',
     category: 'Broadcast & Live Show',
     description:
@@ -542,12 +542,12 @@ export function buildShowmasterIntroSlide(
 
   return {
     id: nextId('slide'),
-    title: 'Showmaster+++ · Intro Countdown',
+    title: 'Slidemaster · Intro Countdown',
     layout: 'title',
     backgroundColor: '#0F172A',
     backgroundGradient: 'linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #111827 100%)',
     transition: { kind: 'fade', durationMs: 650, advanceOnClick: true },
-    notes: `[SHOWMASTER+++ INTRO CUE]\n• Start ambient intro music (${mm}:00 countdown)\n• Host on standby: ${config.hostName}\n• Transition directly to Slide 2 when timer reaches 00:00.`,
+    notes: `[SLIDEMASTER INTRO CUE]\n• Start ambient intro music (${mm}:00 countdown)\n• Host on standby: ${config.hostName}\n• Transition directly to Slide 2 when timer reaches 00:00.`,
     elements: [
       makeShape(Math.round(w * 0.06), Math.round(h * 0.14), 170, 32, {
         shapeKind: 'pill',
@@ -653,12 +653,12 @@ export function buildShowmasterIntermediateSlide(
 
   return {
     id: nextId('slide'),
-    title: 'Showmaster+++ · Coffee Break',
+    title: 'Slidemaster · Coffee Break',
     layout: 'section',
     backgroundColor: '#18181B',
     backgroundGradient: 'linear-gradient(135deg, #18181B 0%, #27272A 100%)',
     transition: { kind: 'morph', durationMs: 700, advanceOnClick: true },
-    notes: `[SHOWMASTER+++ INTERMEDIATE CUE]\n• ${mins}-minute intermission / coffee break\n• Keep slide displayed during break; cue next speaker 2 minutes before resuming.`,
+    notes: `[SLIDEMASTER INTERMEDIATE CUE]\n• ${mins}-minute intermission / coffee break\n• Keep slide displayed during break; cue next speaker 2 minutes before resuming.`,
     elements: [
       badgeImg,
       makeShape(Math.round(w * 0.23), Math.round(h * 0.24), 175, 30, {
@@ -734,12 +734,12 @@ export function buildShowmasterOutroSlide(
 
   return {
     id: nextId('slide'),
-    title: 'Showmaster+++ · The End / Outro',
+    title: 'Slidemaster · The End / Outro',
     layout: 'title_only',
     backgroundColor: '#0B1120',
     backgroundGradient: 'linear-gradient(135deg, #0B1120 0%, #1E1B4B 100%)',
     transition: { kind: 'fade', durationMs: 750, advanceOnClick: true },
-    notes: `[SHOWMASTER+++ OUTRO CUE]\n• Thank audience for attending "${config.showTitle}"\n• Open floor for Q&A (${config.outroEmail}).`,
+    notes: `[SLIDEMASTER OUTRO CUE]\n• Thank audience for attending "${config.showTitle}"\n• Open floor for Q&A (${config.outroEmail}).`,
     elements: [
       makeShape(Math.round(w / 2 - 90), Math.round(h * 0.18), 180, 34, {
         shapeKind: 'pill',

@@ -33,8 +33,8 @@ const GUIDE_CARDS = [
   {
     icon: Presentation,
     color: '#D83B01',
-    title: 'Showmaster+++ Broadcast Suite',
-    desc: 'Use the Showmaster+++ ribbon tab to insert Intro Countdown slides, Coffee Break Intermission slides, Outro Q&A slides, broadcast Lower Thirds, and Stage Timers.',
+    title: 'Slidemaster Broadcast Suite',
+    desc: 'Use the Slidemaster ribbon tab to insert Intro Countdown slides, Coffee Break Intermission slides, Outro Q&A slides, broadcast Lower Thirds, and Stage Timers.',
   },
   {
     icon: PenTool,

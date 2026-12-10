@@ -2456,7 +2456,7 @@ export default function App() {
       commitPresentation((prev) => ({ ...prev, slides: [s, ...prev.slides] }));
       setActiveSlideId(s.id);
       setSelectedIds([]);
-      notify('Showmaster+++ created Intro Countdown Slide at the start of the deck.');
+      notify('Slidemaster created Intro Countdown Slide at the start of the deck.');
       return;
     }
     if (kind === 'intermediate') {
@@ -2469,7 +2469,7 @@ export default function App() {
       });
       setActiveSlideId(s.id);
       setSelectedIds([]);
-      notify('Showmaster+++ inserted Coffee Break Intermediate Slide.');
+      notify('Slidemaster inserted Coffee Break Intermediate Slide.');
       return;
     }
     if (kind === 'outro') {
@@ -2477,7 +2477,7 @@ export default function App() {
       commitPresentation((prev) => ({ ...prev, slides: [...prev.slides, s] }));
       setActiveSlideId(s.id);
       setSelectedIds([]);
-      notify('Showmaster+++ appended Outro / Q&A Slide.');
+      notify('Slidemaster appended Outro / Q&A Slide.');
       return;
     }
     const intro = buildShowmasterIntroSlide(presentation.theme, presentation.dimensions, cfg);
@@ -2490,17 +2490,17 @@ export default function App() {
     });
     setActiveSlideId(intro.id);
     setSelectedIds([]);
-    notify('Showmaster+++ generated Intro, Coffee Break & Outro slides.');
+    notify('Slidemaster generated Intro, Coffee Break & Outro slides.');
   };
 
   const handleShowmasterInsertOverlay = (kind: 'lower_third' | 'countdown' | 'stage_cues') => {
     if (kind === 'stage_cues') {
-      const cueBlock = `[SHOWMASTER+++ STAGE CUE · ${showmasterConfig.hostName}]\n• Intro Timer: ${showmasterConfig.countdownMinutes}:00\n• Intermission: ${showmasterConfig.breakMinutes} min\n• Mic & Q&A Check Ready`;
+      const cueBlock = `[SLIDEMASTER STAGE CUE · ${showmasterConfig.hostName}]\n• Intro Timer: ${showmasterConfig.countdownMinutes}:00\n• Intermission: ${showmasterConfig.breakMinutes} min\n• Mic & Q&A Check Ready`;
       updateActiveSlide({
         notes: activeSlide.notes ? `${activeSlide.notes}\n\n${cueBlock}` : cueBlock,
       });
       setShowNotes(true);
-      notify('Added Showmaster+++ Stage Cues to Speaker Notes.');
+      notify('Added Slidemaster Stage Cues to Speaker Notes.');
       return;
     }
     const baseZ = activeSlide.elements.length + 1;
@@ -2527,8 +2527,8 @@ export default function App() {
     setSelectedIds(els.map((e) => e.id));
     notify(
       kind === 'lower_third'
-        ? 'Inserted Showmaster+++ Lower Third banner.'
-        : 'Inserted Showmaster+++ Stage Timer badge.'
+        ? 'Inserted Slidemaster Lower Third banner.'
+        : 'Inserted Slidemaster Stage Timer badge.'
     );
   };
 

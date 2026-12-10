@@ -583,7 +583,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
         <nav className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1">
           {RIBBON_TABS.flatMap((t) =>
             t.id === 'addins' && props.installedAddinIds.includes('showmaster_pro')
-              ? [t, { id: 'showmaster' as RibbonTab, label: 'Showmaster+++' }]
+              ? [t, { id: 'showmaster' as RibbonTab, label: 'Slidemaster' }]
               : [t]
           ).map((t) => {
             const isShowmaster = t.id === 'showmaster';
@@ -4307,7 +4307,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
 
             <Divider />
 
-            {/* Group 3: Showmaster+++ Setup & PRO+++ Status */}
+            {/* Group 3: Slidemaster Setup & PRO+++ Status */}
             <div className="relative">
               <button
                 onClick={() =>
@@ -4322,14 +4322,14 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <span className="px-1.5 py-0.5 rounded bg-[#D83B01] text-white text-[9px] font-bold">
                   PRO+++
                 </span>
-                <span>Showmaster+++ Setup</span>
+                <span>Slidemaster Setup</span>
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'showmaster_config' && (
                 <div className="fixed right-6 mt-1.5 w-80 bg-white dark:bg-slate-900 rounded-2xl elevation-float p-3.5 z-50 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900 dark:text-white">
-                      Showmaster+++ Broadcast Config
+                      Slidemaster Broadcast Config
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
                       Unlocked

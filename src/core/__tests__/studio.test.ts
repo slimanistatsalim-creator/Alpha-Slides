@@ -991,11 +991,11 @@ describe('Canva Design Studio, Magic Resize, Filters, & Effects', () => {
     expect(slideSvg).toContain('<polyline');
   });
 
-  it('provides Add-ins Library catalog including Showmaster+++ Intro, Intermediate, Outro slides and overlays', () => {
+  it('provides Add-ins Library catalog including Slidemaster Intro, Intermediate, Outro slides and overlays', () => {
     expect(ADDIN_CATALOG.length).toBeGreaterThanOrEqual(8);
     expect(DEFAULT_INSTALLED_ADDINS).toContain('showmaster_pro');
     const showmaster = ADDIN_CATALOG.find((a) => a.id === 'showmaster_pro');
-    expect(showmaster?.name).toBe('Showmaster+++');
+    expect(showmaster?.name).toBe('Slidemaster');
     expect(showmaster?.hasRibbonTab).toBe(true);
 
     const pres = createInitialPresentation();

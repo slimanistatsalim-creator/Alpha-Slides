@@ -286,7 +286,7 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
                 Office &amp; Studio Add-ins Library
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Extend Alpha Slides with Showmaster+++, roadmaps, live polls, QR cards, and STEM modules
+                Extend Alpha Slides with Slidemaster, slide generators, roadmaps, live polls, QR cards, and STEM modules
               </p>
             </div>
           </div>
@@ -319,7 +319,7 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search add-ins (e.g., Showmaster+++, Coffee Break, Project Plan, QR, SWOT, Poll)..."
+              placeholder="Search add-ins (e.g., Slidemaster, Topic-to-Deck, Coffee Break, Project Plan, QR, Poll)..."
               className="w-full h-9 pl-10 pr-4 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-[#0b57d0]"
             />
           </div>
@@ -342,18 +342,18 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {/* Showmaster+++ Spotlight Banner */}
+          {/* Slidemaster Spotlight Banner */}
           {!query && (category === 'All' || category === 'Broadcast & Live Show') && (
             <div className="rounded-2xl bg-gradient-to-r from-[#1E1B18] via-[#2D1F18] to-[#4A1C0A] text-white p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-md">
               <div className="space-y-1.5 max-w-2xl">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D83B01] text-[10px] font-bold uppercase tracking-wider">
-                  <Sparkles className="w-3 h-3" /> Featured Extension · Showmaster+++
+                  <Sparkles className="w-3 h-3" /> Featured Extension · Slidemaster
                 </div>
                 <h3 className="text-lg font-bold tracking-tight">
-                  Showmaster+++ Broadcast &amp; Event Slide Generator
+                  Slidemaster Broadcast &amp; Event Slide Generator
                 </h3>
                 <p className="text-xs text-orange-100/85 leading-relaxed">
-                  Instantly insert Countdown Intro slides, Coffee Break Intermediate slides, The End / Q&amp;A Outro slides, broadcast Lower Thirds, and stage timers from your dedicated Showmaster+++ tab.
+                  Instantly insert Countdown Intro slides, Coffee Break Intermediate slides, The End / Q&amp;A Outro slides, broadcast Lower Thirds, and stage timers from your dedicated Slidemaster tab.
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-orange-200">
                   <span className="inline-flex items-center gap-1">
@@ -375,7 +375,7 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
                 }}
                 className="px-4 h-10 rounded-full bg-[#D83B01] hover:bg-[#EA4300] text-white font-semibold text-xs whitespace-nowrap shrink-0 shadow-sm transition-colors"
               >
-                {showmasterInstalled ? 'Open Showmaster+++ Tab' : 'Install & Open Showmaster+++'}
+                {showmasterInstalled ? 'Open Slidemaster Tab' : 'Install & Open Slidemaster'}
               </button>
             </div>
           )}
