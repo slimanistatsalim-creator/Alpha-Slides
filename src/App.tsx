@@ -1,0 +1,3421 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Layers,
+  LayoutGrid,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Minus,
+  Palette,
+  PanelLeft,
+  PanelRight,
+  Plus,
+  Send,
+  Sparkles,
+  StickyNote,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { AiAssistantDrawer } from './components/AiAssistantDrawer';
+import { AnimationPane } from './components/AnimationPane';
+import { CanvaStudioDrawer } from './components/CanvaStudioDrawer';
+import { ChartDataEditorModal } from './components/ChartRenderer';
+import {
+  ExportModal,
+  ProjectsModal,
+  RustArchitectureModal,
+  TemplatesModal,
+} from './components/Modals';
+import {
+  CustomSlideSizeModal,
+  FindMatch,
+  FindReplaceBar,
+  HeaderFooterModal,
+} from './components/PowerPointToolsModals';
+import { PropertiesPanel } from './components/PropertiesPanel';
+import { ResizeHandle } from './components/ResizeHandle';
+import { SlideCanvas } from './components/SlideCanvas';
+import { SlideSorterView } from './components/SlideSorterView';
+import { SlideshowModal } from './components/SlideshowModal';
+import { SlideThumbnails } from './components/SlideThumbnails';
+import { TopMenuAndRibbon } from './components/TopMenuAndRibbon';
+import {
+  HandoutMasterView,
+  NotesMasterView,
+  NotesPageView,
+  OutlinePanel,
+  ReadingView,
+  SlideMasterView,
+  SplitSlidePane,
+} from './components/ViewWorkspaceModes';
+import {
+  CANVA_STOCK_PHOTOS,
+  CanvaColorPalette,
+  CanvaSlideTemplate,
+  CanvaSticker,
+  DEFAULT_BRAND_KIT,
+  FontComboSpec,
+  scaleElementsForResize,
+} from './core/canvaCatalog';
+import { fetchJson } from './core/apiClient';
+import {
+  appendChainedAnimation,
+  computeSlideAnimationSchedule,
+  getAnimationPreset,
+  getNextAnimationOrder,
+  normalizeDirection,
+  reorderElementAnimation,
+} from './core/animationEngine';
+import {
+  downloadBinaryFile,
+  exportPresentationAsPdf,
+  exportSlideAsImage,
+  exportSlideAsSvg,
+  renderSlideToSvg,
+} from './core/exportEngine';
+import {
+  applyColorSchemeToPresentation,
+  applyEffectStyleToPresentation,
+  applyFontPairToPresentation,
+  DesignBackgroundStyle,
+  DesignColorScheme,
+  DesignEffectStyle,
+  DesignFontPair,
+} from './core/designEngine';
+import {
+  ActionButtonPreset,
+  buildActionButtonElement,
+  buildSlideZoomCard,
+  buildTableRows,
+  buildWordArtElement,
+  InsertIconItem,
+  WordArtStylePreset,
+} from './core/insertCatalog';
+import { clearTextFormattingPatch } from './core/homeCatalog';
+import { buildSlideFromLayout, buildSmartArtElements, SmartArtKind } from './core/layouts';
+import { exportToPptx, importFromPptx } from './core/pptxEngine';
+import { mergeSlideshowSettings } from './core/slideshowEngine';
+import { createInitialPresentation, nextId } from './core/templates';
+import { playTransitionSound } from './core/transitionEngine';
+import { computeFitToWindowZoom, DeckMacroId, runDeckMacro } from './core/viewEngine';
+import {
+  AnimationKind,
+  AspectRatio,
+  BrandKit,
+  ChartElement,
+  ChartKind,
+  ColorDisplayMode,
+  ElementAnimation,
+  HandoutSlidesPerPage,
+  HeaderFooterConfig,
+  ImageFrameShape,
+  Presentation,
+  RibbonTab,
+  ShapeElement,
+  ShapeKind,
+  Slide,
+  SlideElement,
+  SlideLayoutKind,
+  SlideshowSettings,
+  SlideTransition,
+  TemplateDefinition,
+  TextElement,
+  ThemeSpec,
+  ViewDirectionMode,
+  WorkspaceViewMode,
+} from './core/types';
+
+function replaceSubstring(haystack: string, query: string, replacement: string, matchCase: boolean): string {
+  if (!query) return haystack;
+  if (matchCase) {
+    return haystack.split(query).join(replacement);
+  }
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return haystack.replace(new RegExp(escaped, 'gi'), replacement);
+}
+
+export default function App() {
+  const [presentation, setPresentation] = useState<Presentation>(() => createInitialPresentation());
+  const [activeSlideId, setActiveSlideId] = useState<string>(() => presentation.slides[0].id);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedForExport, setSelectedForExport] = useState<Set<string>>(() => new Set());
+  const [clipboard, setClipboard] = useState<SlideElement[]>([]);
+
+  const [past, setPast] = useState<Presentation[]>([]);
+  const [future, setFuture] = useState<Presentation[]>([]);
+
+  const [activeTab, setActiveTab] = useState<RibbonTab>('home');
+  const [viewMode, setViewMode] = useState<WorkspaceViewMode>('normal');
+  const [darkMode, setDarkMode] = useState<boolean>(false);
+  const [zoom, setZoom] = useState<number>(85);
+  const [showGrid, setShowGrid] = useState<boolean>(false);
+  const [showRulers, setShowRulers] = useState<boolean>(false);
+  const [showGuides, setShowGuides] = useState<boolean>(false);
+  const [colorDisplayMode, setColorDisplayMode] = useState<ColorDisplayMode>('color');
+  const [viewDirection, setViewDirection] = useState<ViewDirectionMode>('ltr');
+  const [handoutSlidesPerPage, setHandoutSlidesPerPage] = useState<HandoutSlidesPerPage>(4);
+  const [splitSlideId, setSplitSlideId] = useState<string | null>(null);
+  const [splitPaneWidth, setSplitPaneWidth] = useState<number>(320);
+  const [showThumbnails, setShowThumbnails] = useState<boolean>(true);
+  const [showProperties, setShowProperties] = useState<boolean>(false);
+  const [showAnimationPane, setShowAnimationPane] = useState<boolean>(false);
+  const [showNotes, setShowNotes] = useState<boolean>(false);
+  const [ribbonCollapsed, setRibbonCollapsed] = useState<boolean>(false);
+  const [thumbsWidth, setThumbsWidth] = useState<number>(212);
+  const [canvaWidth, setCanvaWidth] = useState<number>(288);
+  const [propsWidth, setPropsWidth] = useState<number>(288);
+  const [animPaneWidth, setAnimPaneWidth] = useState<number>(308);
+  const [aiWidth, setAiWidth] = useState<number>(320);
+  const [notesHeight, setNotesHeight] = useState<number>(110);
+  const [animPreviewTick, setAnimPreviewTick] = useState<number>(0);
+  const [animPreviewTargetId, setAnimPreviewTargetId] = useState<string | null>(null);
+  const [transitionPreviewTick, setTransitionPreviewTick] = useState<number>(0);
+  const mainStageContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const [formatPainterStyle, setFormatPainterStyle] = useState<{
+    sourceType: 'text' | 'shape';
+    patch: Partial<TextElement> | Partial<ShapeElement>;
+  } | null>(null);
+  const [animationPainterSpec, setAnimationPainterSpec] = useState<ElementAnimation | null>(null);
+
+  const [editingChartId, setEditingChartId] = useState<string | null>(null);
+  const [showAiDrawer, setShowAiDrawer] = useState<boolean>(false);
+  const [showCanvaDrawer, setShowCanvaDrawer] = useState<boolean>(false);
+  const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
+  const [showTemplatesModal, setShowTemplatesModal] = useState<boolean>(false);
+  const [showProjectsModal, setShowProjectsModal] = useState<boolean>(false);
+  const [showExportModal, setShowExportModal] = useState<boolean>(false);
+  const [showRustModal, setShowRustModal] = useState<boolean>(false);
+  const [showFindReplace, setShowFindReplace] = useState<boolean>(false);
+  const [showHeaderFooter, setShowHeaderFooter] = useState<boolean>(false);
+  const [showCustomSize, setShowCustomSize] = useState<boolean>(false);
+  const [showCommentsDrawer, setShowCommentsDrawer] = useState<boolean>(false);
+  const [commentDraft, setCommentDraft] = useState<string>('');
+  const [isRecordingMedia, setIsRecordingMedia] = useState<boolean>(false);
+  const activeRecorderRef = useRef<{
+    recorder: MediaRecorder;
+    stream: MediaStream;
+    kind: 'audio' | 'video';
+    title: string;
+  } | null>(null);
+  const [slideshowState, setSlideshowState] = useState<{
+    open: boolean;
+    startIndex: number;
+    presenter: boolean;
+    mode?: 'present' | 'rehearse' | 'record';
+    customShowId?: string;
+  }>({
+    open: false,
+    startIndex: 0,
+    presenter: false,
+    mode: 'present',
+  });
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastSavedText, setLastSavedText] = useState('Local draft');
+  const [toast, setToast] = useState<string | null>(null);
+  const dirtyRef = useRef(false);
+
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 4200);
+  }, []);
+
+  useEffect(() => {
+    fetchJson<{ preferences?: { theme?: string; brand_kit?: string } }>('/api/preferences')
+      .then((data) => {
+        if (data?.preferences?.theme === 'dark') {
+          setDarkMode(true);
+        }
+        if (data?.preferences?.brand_kit) {
+          try {
+            const parsed = JSON.parse(data.preferences.brand_kit) as BrandKit;
+            if (Array.isArray(parsed.colors) && parsed.colors.length >= 3) {
+              setBrandKit(parsed);
+            }
+          } catch {
+            // ignore malformed JSON
+          }
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    fetchJson('/api/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'theme', value: darkMode ? 'dark' : 'light' }),
+    }).catch(() => undefined);
+  }, [darkMode]);
+
+  const activeSlide = useMemo(
+    () => presentation.slides.find((s) => s.id === activeSlideId) ?? presentation.slides[0],
+    [presentation.slides, activeSlideId]
+  );
+
+  const activeSlideIndex = useMemo(
+    () => Math.max(0, presentation.slides.findIndex((s) => s.id === activeSlide.id)),
+    [presentation.slides, activeSlide.id]
+  );
+
+  const selectedElements = useMemo(
+    () => activeSlide.elements.filter((e) => selectedIds.includes(e.id)),
+    [activeSlide.elements, selectedIds]
+  );
+
+  const editingChart = useMemo(() => {
+    if (!editingChartId) return null;
+    const found = activeSlide.elements.find((e) => e.id === editingChartId);
+    return found?.type === 'chart' ? found : null;
+  }, [activeSlide.elements, editingChartId]);
+
+  const commitPresentation = useCallback(
+    (updater: (prev: Presentation) => Presentation, recordHistory = true) => {
+      dirtyRef.current = true;
+      setPresentation((prev) => {
+        const next = { ...updater(prev), updatedAt: new Date().toISOString() };
+        if (recordHistory) {
+          setPast((p) => [...p.slice(-29), prev]);
+          setFuture([]);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleUndo = useCallback(() => {
+    setPast((p) => {
+      if (p.length === 0) return p;
+      const previous = p[p.length - 1];
+      setPresentation((curr) => {
+        setFuture((f) => [curr, ...f]);
+        return previous;
+      });
+      setSelectedIds([]);
+      return p.slice(0, -1);
+    });
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setFuture((f) => {
+      if (f.length === 0) return f;
+      const next = f[0];
+      setPresentation((curr) => {
+        setPast((p) => [...p, curr]);
+        return next;
+      });
+      setSelectedIds([]);
+      return f.slice(1);
+    });
+  }, []);
+
+  const saveToSqlite = useCallback(
+    async (silent = false) => {
+      setIsSaving(true);
+      try {
+        await fetchJson('/api/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: presentation.id,
+            title: presentation.title,
+            aspectRatio: presentation.dimensions.aspectRatio,
+            themeId: presentation.theme.id,
+            slideCount: presentation.slides.length,
+            dataJson: JSON.stringify(presentation),
+          }),
+        });
+        dirtyRef.current = false;
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setLastSavedText(`Saved ${time}`);
+        if (!silent) notify('Presentation saved to local SQLite database.');
+      } catch (err) {
+        if (!silent) notify(err instanceof Error ? err.message : 'Unable to save project to backend SQLite.');
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [presentation, notify]
+  );
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (dirtyRef.current) {
+        saveToSqlite(true);
+      }
+    }, 12000);
+    return () => clearInterval(id);
+  }, [saveToSqlite]);
+
+  const updateActiveSlide = useCallback(
+    (patch: Partial<Slide>) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) => (s.id === activeSlide.id ? { ...s, ...patch } : s)),
+      }));
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const updateElement = useCallback(
+    (id: string, patch: Partial<SlideElement>, recordHistory = true) => {
+      commitPresentation(
+        (prev) => ({
+          ...prev,
+          slides: prev.slides.map((s) =>
+            s.id === activeSlide.id
+              ? {
+                  ...s,
+                  elements: s.elements.map((el) =>
+                    el.id === id ? ({ ...el, ...patch } as SlideElement) : el
+                  ),
+                }
+              : s
+          ),
+        }),
+        recordHistory
+      );
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const addElementToSlide = useCallback(
+    (el: SlideElement) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id ? { ...s, elements: [...s.elements, el] } : s
+        ),
+      }));
+      setSelectedIds([el.id]);
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const handleAddSlideWithLayout = useCallback(
+    (layout: SlideLayoutKind) => {
+      const newSlide = buildSlideFromLayout(
+        layout,
+        presentation.theme,
+        presentation.dimensions,
+        presentation.slides.length + 1
+      );
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: [...prev.slides, newSlide],
+      }));
+      setActiveSlideId(newSlide.id);
+      setSelectedIds([]);
+      setViewMode('normal');
+    },
+    [presentation.theme, presentation.dimensions, presentation.slides.length, commitPresentation]
+  );
+
+  const handleAddSlide = useCallback(() => {
+    handleAddSlideWithLayout('title_content');
+  }, [handleAddSlideWithLayout]);
+
+  const handleApplyLayoutToActive = useCallback(
+    (layout: SlideLayoutKind) => {
+      const built = buildSlideFromLayout(layout, presentation.theme, presentation.dimensions, activeSlideIndex + 1);
+      updateActiveSlide({ layout, elements: built.elements });
+      setSelectedIds([]);
+      notify(`Applied "${built.title}" layout.`);
+    },
+    [presentation.theme, presentation.dimensions, activeSlideIndex, updateActiveSlide, notify]
+  );
+
+  const handleDuplicateSlide = useCallback(
+    (targetId = activeSlide.id) => {
+      const source = presentation.slides.find((s) => s.id === targetId);
+      if (!source) return;
+      const cloned: Slide = {
+        ...JSON.parse(JSON.stringify(source)),
+        id: nextId('slide'),
+        title: `${source.title} (Copy)`,
+      };
+      cloned.elements = cloned.elements.map((e) => ({ ...e, id: nextId(e.type.slice(0, 3)) }));
+      const idx = presentation.slides.findIndex((s) => s.id === targetId);
+      commitPresentation((prev) => {
+        const nextSlides = [...prev.slides];
+        nextSlides.splice(idx + 1, 0, cloned);
+        return { ...prev, slides: nextSlides };
+      });
+      setActiveSlideId(cloned.id);
+    },
+    [activeSlide.id, presentation.slides, commitPresentation]
+  );
+
+  const handleDeleteSlide = useCallback(
+    (targetId = activeSlide.id) => {
+      if (presentation.slides.length <= 1) return;
+      const idx = presentation.slides.findIndex((s) => s.id === targetId);
+      const remaining = presentation.slides.filter((s) => s.id !== targetId);
+      commitPresentation((prev) => ({ ...prev, slides: remaining }));
+      if (targetId === activeSlideId) {
+        const nextSlide = remaining[Math.min(idx, remaining.length - 1)];
+        setActiveSlideId(nextSlide.id);
+      }
+      setSelectedIds([]);
+    },
+    [activeSlide.id, activeSlideId, presentation.slides, commitPresentation]
+  );
+
+  const handleToggleHideSlide = useCallback(
+    (targetId = activeSlide.id) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) => (s.id === targetId ? { ...s, hidden: !s.hidden } : s)),
+      }));
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const handleUpdateSlideshowSettings = useCallback(
+    (patch: Partial<SlideshowSettings>) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slideshowSettings: {
+          ...mergeSlideshowSettings(prev.slideshowSettings),
+          ...patch,
+        },
+      }));
+    },
+    [commitPresentation]
+  );
+
+  const handleSaveCustomShow = useCallback(
+    (name: string, slideIds: string[]): string => {
+      const id = nextId('cshow');
+      commitPresentation((prev) => ({
+        ...prev,
+        customShows: [...(prev.customShows ?? []), { id, name, slideIds }],
+      }));
+      notify(`Saved custom show "${name}".`);
+      return id;
+    },
+    [commitPresentation, notify]
+  );
+
+  const handleDeleteCustomShow = useCallback(
+    (id: string) => {
+      commitPresentation((prev) => {
+        const nextShows = (prev.customShows ?? []).filter((c) => c.id !== id);
+        const cur = mergeSlideshowSettings(prev.slideshowSettings);
+        return {
+          ...prev,
+          customShows: nextShows,
+          slideshowSettings:
+            cur.activeCustomShowId === id
+              ? { ...cur, rangeMode: 'all', activeCustomShowId: undefined }
+              : cur,
+        };
+      });
+    },
+    [commitPresentation]
+  );
+
+  const handleSaveRehearsedTimings = useCallback(
+    (timingsBySlideId: Record<string, number>) => {
+      const updatedCount = Object.keys(timingsBySlideId).length;
+      if (updatedCount === 0) return;
+      commitPresentation((prev) => ({
+        ...prev,
+        slideshowSettings: {
+          ...mergeSlideshowSettings(prev.slideshowSettings),
+          useTimings: true,
+        },
+        slides: prev.slides.map((s) =>
+          timingsBySlideId[s.id] !== undefined
+            ? {
+                ...s,
+                transition: {
+                  ...s.transition,
+                  autoAdvanceAfterMs: timingsBySlideId[s.id],
+                },
+              }
+            : s
+        ),
+      }));
+      notify(`Saved rehearsed timings for ${updatedCount} slide(s).`);
+    },
+    [commitPresentation, notify]
+  );
+
+  const handleAttachRecordedAudio = useCallback(
+    (slideId: string, dataUrl: string, title: string) => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === slideId
+            ? {
+                ...s,
+                elements: [
+                  ...s.elements,
+                  {
+                    id: nextId('aud'),
+                    type: 'media',
+                    mediaKind: 'audio',
+                    x: 240,
+                    y: 380,
+                    width: 360,
+                    height: 96,
+                    rotation: 0,
+                    opacity: 1,
+                    zIndex: s.elements.length + 1,
+                    src: dataUrl,
+                    title,
+                  },
+                ],
+              }
+            : s
+        ),
+      }));
+      notify(`Attached narration audio "${title}".`);
+    },
+    [commitPresentation, notify]
+  );
+
+  const handleReorderSlides = useCallback(
+    (fromIdx: number, toIdx: number) => {
+      commitPresentation((prev) => {
+        const slides = [...prev.slides];
+        const [moved] = slides.splice(fromIdx, 1);
+        slides.splice(toIdx, 0, moved);
+        return { ...prev, slides };
+      });
+    },
+    [commitPresentation]
+  );
+
+  const handleDeleteSelected = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? { ...s, elements: s.elements.filter((el) => !selectedIds.includes(el.id) || el.locked) }
+          : s
+      ),
+    }));
+    setSelectedIds([]);
+  }, [activeSlide.id, selectedIds, commitPresentation]);
+
+  const handleCopyElements = useCallback(() => {
+    if (selectedElements.length === 0) return;
+    setClipboard(JSON.parse(JSON.stringify(selectedElements)));
+    notify(`Copied ${selectedElements.length} element(s).`);
+  }, [selectedElements, notify]);
+
+  const handleCutElements = useCallback(() => {
+    if (selectedElements.length === 0) return;
+    setClipboard(JSON.parse(JSON.stringify(selectedElements)));
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? { ...s, elements: s.elements.filter((el) => !selectedIds.includes(el.id) || el.locked) }
+          : s
+      ),
+    }));
+    setSelectedIds([]);
+    notify(`Cut ${selectedElements.length} element(s) to clipboard.`);
+  }, [selectedElements, selectedIds, activeSlide.id, commitPresentation, notify]);
+
+  const handlePasteElements = useCallback(() => {
+    if (clipboard.length === 0) return;
+    const pasted: SlideElement[] = clipboard.map((item, idx) => ({
+      ...JSON.parse(JSON.stringify(item)),
+      id: nextId(item.type.slice(0, 3)),
+      locked: false,
+      x: item.x + 24,
+      y: item.y + 24,
+      zIndex: activeSlide.elements.length + idx + 1,
+    }));
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id ? { ...s, elements: [...s.elements, ...pasted] } : s
+      ),
+    }));
+    setSelectedIds(pasted.map((p) => p.id));
+  }, [clipboard, activeSlide.id, activeSlide.elements.length, commitPresentation]);
+
+  const handleDuplicateSelected = useCallback(() => {
+    if (selectedElements.length === 0) return;
+    const clones: SlideElement[] = selectedElements.map((item, idx) => ({
+      ...JSON.parse(JSON.stringify(item)),
+      id: nextId(item.type.slice(0, 3)),
+      locked: false,
+      x: item.x + 20,
+      y: item.y + 20,
+      zIndex: activeSlide.elements.length + idx + 1,
+    }));
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id ? { ...s, elements: [...s.elements, ...clones] } : s
+      ),
+    }));
+    setSelectedIds(clones.map((c) => c.id));
+  }, [selectedElements, activeSlide.id, activeSlide.elements.length, commitPresentation]);
+
+  const handleUpdateSelectedElements = useCallback(
+    (patch: Partial<SlideElement> | ((el: SlideElement) => Partial<SlideElement>)) => {
+      if (selectedIds.length === 0) return;
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id
+            ? {
+                ...s,
+                elements: s.elements.map((el) => {
+                  if (!selectedIds.includes(el.id) || el.locked) return el;
+                  const resolved = typeof patch === 'function' ? patch(el) : patch;
+                  return { ...el, ...resolved } as SlideElement;
+                }),
+              }
+            : s
+        ),
+      }));
+    },
+    [selectedIds, activeSlide.id, commitPresentation]
+  );
+
+  const handleClearSelectedFormatting = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const clearPatch = clearTextFormattingPatch(presentation.theme);
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? {
+              ...s,
+              elements: s.elements.map((el) => {
+                if (!selectedIds.includes(el.id) || el.locked) return el;
+                if (el.type === 'text') {
+                  return { ...el, ...clearPatch };
+                }
+                if (el.type === 'shape') {
+                  return {
+                    ...el,
+                    fill: presentation.theme.accent,
+                    stroke: 'transparent',
+                    strokeWidth: 0,
+                    shadow: false,
+                    opacity: 1,
+                  };
+                }
+                return el;
+              }),
+            }
+          : s
+      ),
+    }));
+    notify('Cleared formatting on selection.');
+  }, [selectedIds, activeSlide.id, presentation.theme, commitPresentation, notify]);
+
+  const handleSelectByFilter = useCallback(
+    (mode: 'all' | 'text' | 'shape' | 'clear') => {
+      if (mode === 'clear') {
+        setSelectedIds([]);
+        return;
+      }
+      if (mode === 'all') {
+        setSelectedIds(activeSlide.elements.map((e) => e.id));
+        return;
+      }
+      setSelectedIds(activeSlide.elements.filter((e) => e.type === mode).map((e) => e.id));
+    },
+    [activeSlide.elements]
+  );
+
+  const handleToggleFormatPainter = useCallback(() => {
+    if (formatPainterStyle) {
+      setFormatPainterStyle(null);
+      return;
+    }
+    const src = selectedElements[0];
+    if (!src) return;
+    if (src.type === 'text') {
+      setFormatPainterStyle({
+        sourceType: 'text',
+        patch: {
+          fontFamily: src.fontFamily,
+          fontSize: src.fontSize,
+          fontWeight: src.fontWeight,
+          italic: src.italic,
+          underline: src.underline,
+          color: src.color,
+          backgroundColor: src.backgroundColor,
+          align: src.align,
+          listStyle: src.listStyle,
+          lineHeight: src.lineHeight,
+          shadow: src.shadow,
+        },
+      });
+      notify('Format Painter captured text style — click any text box to apply.');
+    } else if (src.type === 'shape') {
+      setFormatPainterStyle({
+        sourceType: 'shape',
+        patch: {
+          fill: src.fill,
+          stroke: src.stroke,
+          strokeWidth: src.strokeWidth,
+          cornerRadius: src.cornerRadius,
+          shadow: src.shadow,
+          labelColor: src.labelColor,
+          labelSize: src.labelSize,
+        },
+      });
+      notify('Format Painter captured shape style — click any shape to apply.');
+    } else {
+      notify('Select a text box or shape to copy formatting.');
+    }
+  }, [formatPainterStyle, selectedElements, notify]);
+
+  const handleApplyFormatPainter = useCallback(
+    (targetId: string) => {
+      if (!formatPainterStyle) return;
+      const target = activeSlide.elements.find((e) => e.id === targetId);
+      if (!target || target.type !== formatPainterStyle.sourceType) {
+        notify(`Format Painter requires a ${formatPainterStyle.sourceType} target.`);
+        setFormatPainterStyle(null);
+        return;
+      }
+      updateElement(targetId, formatPainterStyle.patch as Partial<SlideElement>, true);
+      setSelectedIds([targetId]);
+      setFormatPainterStyle(null);
+      notify('Applied formatting.');
+    },
+    [formatPainterStyle, activeSlide.elements, updateElement, notify]
+  );
+
+  const selectedSingleElement = selectedElements.length === 1 ? selectedElements[0] : null;
+  const activeAnimSchedule = useMemo(
+    () => computeSlideAnimationSchedule(activeSlide.elements),
+    [activeSlide.elements]
+  );
+  const selectedAnimIdx = selectedSingleElement
+    ? activeAnimSchedule.ordered.findIndex((c) => c.elementId === selectedSingleElement.id)
+    : -1;
+
+  const triggerPreviewAnimations = useCallback((targetId: string | null = null) => {
+    setAnimPreviewTargetId(targetId);
+    setAnimPreviewTick((t) => t + 1);
+  }, []);
+
+  const triggerPreviewTransition = useCallback(() => {
+    setTransitionPreviewTick((t) => t + 1);
+    playTransitionSound(activeSlide.transition.sound);
+  }, [activeSlide.transition.sound]);
+
+  useEffect(() => {
+    setTransitionPreviewTick(0);
+  }, [activeSlideId]);
+
+  const handleSetElementAnimationKind = useCallback(
+    (kind: AnimationKind) => {
+      if (!selectedSingleElement) return;
+      const preset = getAnimationPreset(kind);
+      if (kind === 'none') {
+        updateElement(selectedSingleElement.id, { animation: undefined }, true);
+        return;
+      }
+      const prev = selectedSingleElement.animation;
+      updateElement(
+        selectedSingleElement.id,
+        {
+          animation: {
+            kind,
+            durationMs: preset.defaultDurationMs,
+            delayMs: prev?.delayMs ?? 0,
+            order: prev?.order ?? getNextAnimationOrder(activeSlide.elements),
+            direction: normalizeDirection(kind, prev?.direction),
+            trigger: prev?.trigger ?? 'on_click',
+            easing: prev?.easing ?? 'smooth',
+            repeatCount: prev?.repeatCount ?? 1,
+            chained: prev?.chained,
+          },
+        },
+        true
+      );
+      triggerPreviewAnimations(selectedSingleElement.id);
+    },
+    [selectedSingleElement, activeSlide.elements, updateElement, triggerPreviewAnimations]
+  );
+
+  const handleAddElementAnimation = useCallback(
+    (kind: Exclude<AnimationKind, 'none'>) => {
+      if (!selectedSingleElement) return;
+      const nextAnim = appendChainedAnimation(
+        selectedSingleElement.animation,
+        kind,
+        getNextAnimationOrder(activeSlide.elements)
+      );
+      updateElement(selectedSingleElement.id, { animation: nextAnim }, true);
+      triggerPreviewAnimations(selectedSingleElement.id);
+      notify(`Added ${getAnimationPreset(kind).label} animation.`);
+    },
+    [selectedSingleElement, activeSlide.elements, updateElement, triggerPreviewAnimations, notify]
+  );
+
+  const handleUpdateElementAnimation = useCallback(
+    (patch: Partial<ElementAnimation>) => {
+      if (!selectedSingleElement?.animation) return;
+      updateElement(
+        selectedSingleElement.id,
+        { animation: { ...selectedSingleElement.animation, ...patch } },
+        true
+      );
+    },
+    [selectedSingleElement, updateElement]
+  );
+
+  const handleReorderAnimation = useCallback(
+    (targetId: string, dir: 'earlier' | 'later') => {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) =>
+          s.id === activeSlide.id
+            ? { ...s, elements: reorderElementAnimation(s.elements, targetId, dir) }
+            : s
+        ),
+      }));
+    },
+    [activeSlide.id, commitPresentation]
+  );
+
+  const handleToggleAnimationPainter = useCallback(() => {
+    if (animationPainterSpec) {
+      setAnimationPainterSpec(null);
+      return;
+    }
+    if (!selectedSingleElement?.animation || selectedSingleElement.animation.kind === 'none') return;
+    setAnimationPainterSpec({
+      ...selectedSingleElement.animation,
+      chained: selectedSingleElement.animation.chained
+        ? [...selectedSingleElement.animation.chained]
+        : undefined,
+    });
+    notify('Animation Painter active — click any element on the slide to apply animation.');
+  }, [animationPainterSpec, selectedSingleElement, notify]);
+
+  const handleApplyAnimationPainter = useCallback(
+    (targetId: string) => {
+      if (!animationPainterSpec) return;
+      updateElement(
+        targetId,
+        {
+          animation: {
+            ...animationPainterSpec,
+            order: getNextAnimationOrder(activeSlide.elements),
+          },
+        },
+        true
+      );
+      setSelectedIds([targetId]);
+      setAnimationPainterSpec(null);
+      triggerPreviewAnimations(targetId);
+      notify('Applied copied animation & timing.');
+    },
+    [animationPainterSpec, activeSlide.elements, updateElement, triggerPreviewAnimations, notify]
+  );
+
+  // Global keyboard shortcuts (Undo, Redo, Copy, Paste, Duplicate, Select All, Find & Replace, Arrow Nudge)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (slideshowState.open) return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      const isEditingInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'h')) {
+        e.preventDefault();
+        setShowFindReplace(true);
+        return;
+      }
+
+      if (isEditingInput) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selectedIds.length > 0) {
+        e.preventDefault();
+        handleCopyElements();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x' && selectedIds.length > 0) {
+        e.preventDefault();
+        handleCutElements();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && clipboard.length > 0) {
+        e.preventDefault();
+        handlePasteElements();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedIds.length > 0) {
+        e.preventDefault();
+        handleDuplicateSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setSelectedIds(activeSlide.elements.map((el) => el.id));
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length > 0) {
+        e.preventDefault();
+        handleDeleteSelected();
+      } else if (
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) &&
+        selectedIds.length > 0
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        commitPresentation((prev) => ({
+          ...prev,
+          slides: prev.slides.map((s) =>
+            s.id === activeSlide.id
+              ? {
+                  ...s,
+                  elements: s.elements.map((el) =>
+                    selectedIds.includes(el.id) && !el.locked
+                      ? { ...el, x: el.x + dx, y: el.y + dy }
+                      : el
+                  ),
+                }
+              : s
+          ),
+        }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    slideshowState.open,
+    selectedIds,
+    clipboard.length,
+    activeSlide.id,
+    activeSlide.elements,
+    handleUndo,
+    handleRedo,
+    handleCopyElements,
+    handleCutElements,
+    handlePasteElements,
+    handleDuplicateSelected,
+    handleDeleteSelected,
+    commitPresentation,
+  ]);
+
+  const handleLayerAction = (action: 'front' | 'forward' | 'backward' | 'back') => {
+    if (selectedIds.length === 0) return;
+    const maxZ = Math.max(...activeSlide.elements.map((e) => e.zIndex), 1);
+    const minZ = Math.min(...activeSlide.elements.map((e) => e.zIndex), 1);
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => {
+        if (s.id !== activeSlide.id) return s;
+        return {
+          ...s,
+          elements: s.elements.map((el) => {
+            if (!selectedIds.includes(el.id)) return el;
+            const zIndex =
+              action === 'front'
+                ? maxZ + 1
+                : action === 'back'
+                  ? Math.max(0, minZ - 1)
+                  : action === 'forward'
+                    ? el.zIndex + 1
+                    : Math.max(0, el.zIndex - 1);
+            return { ...el, zIndex };
+          }),
+        };
+      }),
+    }));
+  };
+
+  const handleAlignAction = (align: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
+    const { width, height } = presentation.dimensions;
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => {
+        if (s.id !== activeSlide.id) return s;
+        return {
+          ...s,
+          elements: s.elements.map((el) => {
+            if (!selectedIds.includes(el.id) || el.locked) return el;
+            if (align === 'left') return { ...el, x: 40 };
+            if (align === 'center') return { ...el, x: Math.round((width - el.width) / 2) };
+            if (align === 'right') return { ...el, x: width - el.width - 40 };
+            if (align === 'top') return { ...el, y: 40 };
+            if (align === 'middle') return { ...el, y: Math.round((height - el.height) / 2) };
+            return { ...el, y: height - el.height - 40 };
+          }),
+        };
+      }),
+    }));
+  };
+
+  const handleDistributeAction = (axis: 'horizontal' | 'vertical') => {
+    const targets = activeSlide.elements.filter((e) => selectedIds.includes(e.id) && !e.locked);
+    if (targets.length < 3) return;
+    const sorted = [...targets].sort((a, b) => (axis === 'horizontal' ? a.x - b.x : a.y - b.y));
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    const positions = new Map<string, number>();
+
+    if (axis === 'horizontal') {
+      const span = last.x - first.x;
+      const step = span / (sorted.length - 1);
+      sorted.forEach((el, i) => positions.set(el.id, Math.round(first.x + i * step)));
+    } else {
+      const span = last.y - first.y;
+      const step = span / (sorted.length - 1);
+      sorted.forEach((el, i) => positions.set(el.id, Math.round(first.y + i * step)));
+    }
+
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? {
+              ...s,
+              elements: s.elements.map((el) => {
+                const pos = positions.get(el.id);
+                if (pos === undefined) return el;
+                return axis === 'horizontal' ? { ...el, x: pos } : { ...el, y: pos };
+              }),
+            }
+          : s
+      ),
+    }));
+  };
+
+  const handleGroupSelected = () => {
+    if (selectedIds.length < 2) return;
+    const gid = nextId('grp');
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? {
+              ...s,
+              elements: s.elements.map((el) =>
+                selectedIds.includes(el.id) ? { ...el, groupId: gid } : el
+              ),
+            }
+          : s
+      ),
+    }));
+    notify('Grouped selected elements.');
+  };
+
+  const handleUngroupSelected = () => {
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? {
+              ...s,
+              elements: s.elements.map((el) =>
+                selectedIds.includes(el.id) ? { ...el, groupId: undefined } : el
+              ),
+            }
+          : s
+      ),
+    }));
+  };
+
+  const handleAddText = () => {
+    addElementToSlide({
+      id: nextId('txt'),
+      type: 'text',
+      x: 120,
+      y: 150,
+      width: 420,
+      height: 110,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      text: 'Double-click to edit text',
+      fontFamily: presentation.theme.bodyFont,
+      fontSize: 20,
+      fontWeight: '500',
+      italic: false,
+      underline: false,
+      color: presentation.theme.primaryText,
+      backgroundColor: 'transparent',
+      align: 'left',
+      listStyle: 'none',
+      lineHeight: 1.35,
+    });
+  };
+
+  const handleAddShape = (kind: ShapeKind) => {
+    addElementToSlide({
+      id: nextId('shp'),
+      type: 'shape',
+      shapeKind: kind,
+      x: 240,
+      y: 180,
+      width: kind === 'line' ? 260 : kind === 'pentagon' ? 210 : 180,
+      height: kind === 'line' ? 24 : 130,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      fill: presentation.theme.accent,
+      stroke: 'transparent',
+      strokeWidth: kind === 'line' ? 3 : 0,
+      cornerRadius: kind === 'rounded' || kind === 'callout' ? 12 : 0,
+      label: kind === 'callout' ? 'Key Insight' : undefined,
+      labelColor: '#FFFFFF',
+    });
+  };
+
+  const handleInsertSmartArt = (kind: SmartArtKind) => {
+    const created = buildSmartArtElements(kind, presentation.theme, activeSlide.elements.length + 1);
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id ? { ...s, elements: [...s.elements, ...created] } : s
+      ),
+    }));
+    setSelectedIds(created.map((c) => c.id));
+    notify('Inserted SmartArt grouped diagram.');
+  };
+
+  const handleAddChart = (chartType: ChartKind) => {
+    const newChart: ChartElement = {
+      id: nextId('cht'),
+      type: 'chart',
+      chartType,
+      x: 180,
+      y: 110,
+      width: 520,
+      height: 330,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      title: `${chartType.charAt(0).toUpperCase() + chartType.slice(1)} Analysis`,
+      labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+      series: [
+        { name: 'Series A', color: presentation.theme.chartPalette[0], values: [24, 38, 45, 62] },
+        { name: 'Series B', color: presentation.theme.chartPalette[1], values: [18, 29, 36, 48] },
+      ],
+      showLegend: true,
+      showGrid: true,
+      backgroundColor: presentation.theme.surface,
+      textColor: presentation.theme.primaryText,
+    };
+    addElementToSlide(newChart);
+  };
+
+  const handleAddTable = (rows = 4, cols = 4) => {
+    const safeRows = Math.max(1, Math.min(8, rows));
+    const safeCols = Math.max(1, Math.min(8, cols));
+    const tableRows =
+      safeRows === 4 && safeCols === 4
+        ? [
+            ['Segment', 'FY25', 'FY26', 'YoY'],
+            ['Enterprise', '84.2', '108.6', '+29%'],
+            ['Mid-Market', '51.0', '64.4', '+26%'],
+            ['Research', '43.0', '52.1', '+21%'],
+          ]
+        : buildTableRows(safeRows, safeCols);
+    addElementToSlide({
+      id: nextId('tbl'),
+      type: 'table',
+      x: 160,
+      y: 130,
+      width: Math.min(720, Math.max(300, safeCols * 120)),
+      height: Math.min(390, Math.max(120, safeRows * 44)),
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      rows: tableRows,
+      headerRow: true,
+      bandedRows: true,
+      bandedBg: '#F1F5F9',
+      headerBg: presentation.theme.accent || '#0F172A',
+      headerColor: '#FFFFFF',
+      cellBg: '#FFFFFF',
+      cellColor: '#0F172A',
+      borderColor: '#CBD5E1',
+      fontSize: 13,
+    });
+  };
+
+  const handleAddEquation = (latex = '\\hat{\\beta} = (X^T X)^{-1} X^T y') => {
+    addElementToSlide({
+      id: nextId('eq'),
+      type: 'equation',
+      x: 180,
+      y: 200,
+      width: 480,
+      height: 76,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      latex,
+      fontSize: 22,
+      color: presentation.theme.primaryText,
+      backgroundColor: presentation.theme.surface,
+    });
+  };
+
+  const handleInsertWordArt = (preset: WordArtStylePreset) => {
+    addElementToSlide(buildWordArtElement(preset, nextId('wa'), activeSlide.elements.length + 1));
+    notify(`Inserted WordArt "${preset.label}".`);
+  };
+
+  const handleInsertSymbol = (symbol: string) => {
+    if (selectedSingleElement?.type === 'text') {
+      updateElement(selectedSingleElement.id, { text: `${selectedSingleElement.text}${symbol}` }, true);
+      notify(`Appended "${symbol}" to selected text box.`);
+      return;
+    }
+    addElementToSlide({
+      id: nextId('sym'),
+      type: 'text',
+      x: Math.round((presentation.dimensions.width - 96) / 2),
+      y: Math.round((presentation.dimensions.height - 72) / 2),
+      width: 96,
+      height: 72,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      text: symbol,
+      fontFamily: presentation.theme.headingFont,
+      fontSize: 40,
+      fontWeight: '700',
+      italic: false,
+      underline: false,
+      color: presentation.theme.primaryText,
+      backgroundColor: 'transparent',
+      align: 'center',
+      listStyle: 'none',
+      lineHeight: 1.1,
+    });
+  };
+
+  const handleInsertDateStamp = () => {
+    const today = new Date().toLocaleDateString();
+    addElementToSlide({
+      id: nextId('date'),
+      type: 'text',
+      x: 44,
+      y: presentation.dimensions.height - 64,
+      width: 200,
+      height: 36,
+      rotation: 0,
+      opacity: 0.9,
+      zIndex: activeSlide.elements.length + 1,
+      text: today,
+      fontFamily: presentation.theme.bodyFont,
+      fontSize: 13,
+      fontWeight: '500',
+      italic: false,
+      underline: false,
+      color: presentation.theme.secondaryText,
+      backgroundColor: 'transparent',
+      align: 'left',
+      listStyle: 'none',
+      lineHeight: 1.2,
+    });
+    notify('Inserted Date stamp on slide.');
+  };
+
+  const handleToggleSlideNumberFooter = () => {
+    const baseHf: HeaderFooterConfig = presentation.headerFooter ?? {
+      showSlideNumber: false,
+      showDate: false,
+      dateText: new Date().toLocaleDateString(),
+      showFooter: false,
+      footerText: 'Alpha Slides',
+      skipTitleSlide: false,
+    };
+    const nextShow = !baseHf.showSlideNumber;
+    commitPresentation((prev) => ({
+      ...prev,
+      headerFooter: {
+        ...baseHf,
+        showSlideNumber: nextShow,
+        skipTitleSlide: false,
+      },
+    }));
+    notify(nextShow ? 'Slide numbers enabled on slides.' : 'Slide numbers hidden.');
+  };
+
+  const handleInsertIcon = (icon: InsertIconItem) => {
+    addElementToSlide({
+      id: nextId('ico'),
+      type: 'image',
+      x: Math.round((presentation.dimensions.width - 96) / 2),
+      y: Math.round((presentation.dimensions.height - 96) / 2),
+      width: 96,
+      height: 96,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src: icon.src,
+      alt: icon.title,
+      objectFit: 'contain',
+      borderRadius: 0,
+    });
+  };
+
+  const handleInsertStockPhotoUrl = (src: string, title: string) => {
+    addElementToSlide({
+      id: nextId('img'),
+      type: 'image',
+      x: Math.round((presentation.dimensions.width - 360) / 2),
+      y: Math.round((presentation.dimensions.height - 220) / 2),
+      width: 360,
+      height: 220,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src,
+      alt: title,
+      objectFit: 'cover',
+      borderRadius: 12,
+    });
+  };
+
+  const handleInsertPhotoAlbum = (files: FileList) => {
+    const fileArr = Array.from(files).slice(0, 12);
+    if (fileArr.length === 0) return;
+    Promise.all(
+      fileArr.map(
+        (f) =>
+          new Promise<{ name: string; src: string }>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve({ name: f.name.replace(/\.[^.]+$/, ''), src: String(reader.result ?? '') });
+            reader.onerror = () => resolve({ name: f.name, src: '' });
+            reader.readAsDataURL(f);
+          })
+      )
+    ).then((loaded) => {
+      const valid = loaded.filter((item) => item.src);
+      if (valid.length === 0) return;
+      const newSlides: Slide[] = valid.map((item, idx) => ({
+        id: nextId('slide'),
+        title: item.name || `Photo ${idx + 1}`,
+        layout: 'title_content',
+        backgroundColor: presentation.theme.background,
+        notes: '',
+        transition: { kind: 'fade', durationMs: 450, advanceOnClick: true },
+        elements: [
+          {
+            id: nextId('txt'),
+            type: 'text',
+            x: 64,
+            y: 28,
+            width: presentation.dimensions.width - 128,
+            height: 44,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 1,
+            text: item.name || `Photo ${idx + 1}`,
+            fontFamily: presentation.theme.headingFont,
+            fontSize: 26,
+            fontWeight: '700',
+            italic: false,
+            underline: false,
+            color: presentation.theme.primaryText,
+            backgroundColor: 'transparent',
+            align: 'center',
+            listStyle: 'none',
+            lineHeight: 1.2,
+          },
+          {
+            id: nextId('img'),
+            type: 'image',
+            x: 110,
+            y: 84,
+            width: presentation.dimensions.width - 220,
+            height: presentation.dimensions.height - 120,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 2,
+            src: item.src,
+            alt: item.name,
+            objectFit: 'contain',
+            borderRadius: 12,
+          },
+        ],
+      }));
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: [...prev.slides, ...newSlides],
+      }));
+      setActiveSlideId(newSlides[0].id);
+      setSelectedIds([]);
+      notify(`Created Photo Album (${newSlides.length} slide${newSlides.length > 1 ? 's' : ''}).`);
+    });
+  };
+
+  const handleInsertSlideScreenshot = () => {
+    const svg = renderSlideToSvg(activeSlide, presentation);
+    const dataUri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    addElementToSlide({
+      id: nextId('snap'),
+      type: 'image',
+      x: 560,
+      y: 290,
+      width: 320,
+      height: 180,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src: dataUri,
+      alt: `${activeSlide.title} Snapshot`,
+      objectFit: 'contain',
+      borderRadius: 10,
+      shadow: true,
+    });
+    notify('Inserted framed slide snapshot card.');
+  };
+
+  const handleInsertSlideZoom = (targetSlideId: string) => {
+    const idx = presentation.slides.findIndex((s) => s.id === targetSlideId);
+    if (idx < 0) return;
+    const target = presentation.slides[idx];
+    addElementToSlide(
+      buildSlideZoomCard(target, idx + 1, nextId('zoom'), presentation.theme, activeSlide.elements.length + 1)
+    );
+    notify(`Inserted Zoom card linking to Slide ${idx + 1}.`);
+  };
+
+  const handleInsertSummaryZoom = () => {
+    const subset = presentation.slides.slice(0, 6);
+    const baseZ = activeSlide.elements.length + 1;
+    const cards = subset.map((s, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      return buildSlideZoomCard(
+        s,
+        idx + 1,
+        nextId('zoom'),
+        presentation.theme,
+        baseZ + idx,
+        96 + col * 260,
+        128 + row * 160
+      );
+    });
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id ? { ...s, elements: [...s.elements, ...cards] } : s
+      ),
+    }));
+    setSelectedIds(cards.map((c) => c.id));
+    notify(`Inserted Summary Zoom grid (${cards.length} slide links).`);
+  };
+
+  const handleAttachHyperlink = (link: { linkUrl?: string; linkSlideId?: string }) => {
+    if (selectedSingleElement) {
+      updateElement(
+        selectedSingleElement.id,
+        {
+          linkUrl: link.linkUrl,
+          linkSlideId: link.linkSlideId,
+        },
+        true
+      );
+      notify(link.linkSlideId ? 'Linked selected element to slide.' : 'Attached web hyperlink to element.');
+      return;
+    }
+    const targetSlideIdx = link.linkSlideId
+      ? presentation.slides.findIndex((s) => s.id === link.linkSlideId)
+      : -1;
+    const label =
+      targetSlideIdx >= 0
+        ? `Go to Slide ${targetSlideIdx + 1}`
+        : (link.linkUrl ?? 'Open Link').replace(/^https?:\/\//i, '').slice(0, 28);
+    addElementToSlide({
+      id: nextId('lnk'),
+      type: 'shape',
+      shapeKind: 'pill',
+      x: 360,
+      y: 430,
+      width: 240,
+      height: 44,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      fill: presentation.theme.accent,
+      stroke: 'transparent',
+      strokeWidth: 0,
+      cornerRadius: 22,
+      shadow: true,
+      label,
+      labelColor: '#FFFFFF',
+      labelSize: 13,
+      linkUrl: link.linkUrl,
+      linkSlideId: link.linkSlideId,
+    });
+    notify('Inserted clickable hyperlink pill.');
+  };
+
+  const handleInsertActionButton = (preset: ActionButtonPreset) => {
+    addElementToSlide(
+      buildActionButtonElement(preset, nextId('act'), presentation.theme, activeSlide.elements.length + 1)
+    );
+    notify(`Inserted "${preset.label}" action button.`);
+  };
+
+  const handleInsertMediaUrl = (url: string, mediaKind: 'audio' | 'video', title?: string) => {
+    addElementToSlide({
+      id: nextId('med'),
+      type: 'media',
+      mediaKind,
+      x: 200,
+      y: 140,
+      width: 400,
+      height: mediaKind === 'audio' ? 96 : 230,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src: url,
+      title: title || (mediaKind === 'audio' ? 'Online Audio' : 'Online Video'),
+    });
+    notify(`Embedded online ${mediaKind}.`);
+  };
+
+  const stopActiveRecorder = useCallback(() => {
+    const active = activeRecorderRef.current;
+    if (!active) return false;
+    try {
+      if (active.recorder.state !== 'inactive') {
+        active.recorder.stop();
+      }
+      active.stream.getTracks().forEach((t) => t.stop());
+    } catch {
+      // ignore stop errors
+    }
+    return true;
+  }, []);
+
+  const handleCaptureScreenRecording = async () => {
+    if (activeRecorderRef.current) {
+      stopActiveRecorder();
+      return;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+      notify('Screen recording is unavailable in this browser/iframe context — use Video Upload or URL.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const chunks: Blob[] = [];
+      const recorder = new MediaRecorder(stream);
+      activeRecorderRef.current = { recorder, stream, kind: 'video', title: 'Screen Recording' };
+      setIsRecordingMedia(true);
+      notify('Screen recording started — click Video → Screen Recording again to stop & insert.');
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const current = activeRecorderRef.current;
+        activeRecorderRef.current = null;
+        setIsRecordingMedia(false);
+        stream.getTracks().forEach((t) => t.stop());
+        if (chunks.length === 0) return;
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+        const reader = new FileReader();
+        reader.onload = () => {
+          addElementToSlide({
+            id: nextId('rec'),
+            type: 'media',
+            mediaKind: 'video',
+            x: 200,
+            y: 130,
+            width: 420,
+            height: 240,
+            rotation: 0,
+            opacity: 1,
+            zIndex: activeSlide.elements.length + 1,
+            src: String(reader.result ?? ''),
+            title: current?.title ?? 'Screen Recording',
+          });
+          notify('Inserted screen recording onto slide.');
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start();
+    } catch {
+      setIsRecordingMedia(false);
+      activeRecorderRef.current = null;
+      notify('Screen capture permission denied or blocked by iframe.');
+    }
+  };
+
+  const handleRecordMicAudio = async () => {
+    if (activeRecorderRef.current) {
+      stopActiveRecorder();
+      return;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      notify('Microphone recording is unavailable here — upload an audio file instead.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks: Blob[] = [];
+      const recorder = new MediaRecorder(stream);
+      activeRecorderRef.current = { recorder, stream, kind: 'audio', title: 'Voiceover Narration' };
+      setIsRecordingMedia(true);
+      notify('Recording microphone audio — click Audio → Record Audio again to finish.');
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const current = activeRecorderRef.current;
+        activeRecorderRef.current = null;
+        setIsRecordingMedia(false);
+        stream.getTracks().forEach((t) => t.stop());
+        if (chunks.length === 0) return;
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onload = () => {
+          addElementToSlide({
+            id: nextId('aud'),
+            type: 'media',
+            mediaKind: 'audio',
+            x: 240,
+            y: 380,
+            width: 360,
+            height: 96,
+            rotation: 0,
+            opacity: 1,
+            zIndex: activeSlide.elements.length + 1,
+            src: String(reader.result ?? ''),
+            title: current?.title ?? 'Voiceover Narration',
+          });
+          notify('Inserted voiceover audio clip onto slide.');
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start();
+    } catch {
+      setIsRecordingMedia(false);
+      activeRecorderRef.current = null;
+      notify('Microphone access denied or blocked in preview.');
+    }
+  };
+
+  const handleAddSlideComment = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const existing = activeSlide.comments ?? [];
+    updateActiveSlide({
+      comments: [
+        ...existing,
+        {
+          id: nextId('cmt'),
+          author: presentation.author || 'Presenter',
+          text: trimmed,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    });
+    setCommentDraft('');
+  };
+
+  const handleDeleteSlideComment = (commentId: string) => {
+    const existing = activeSlide.comments ?? [];
+    updateActiveSlide({
+      comments: existing.filter((c) => c.id !== commentId),
+    });
+  };
+
+  const handleUploadImage = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      addElementToSlide({
+        id: nextId('img'),
+        type: 'image',
+        x: 180,
+        y: 120,
+        width: 360,
+        height: 240,
+        rotation: 0,
+        opacity: 1,
+        zIndex: activeSlide.elements.length + 1,
+        src: String(reader.result ?? ''),
+        alt: file.name,
+        objectFit: 'contain',
+        borderRadius: 6,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUploadMedia = (file: File, mediaKind: 'audio' | 'video') => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      addElementToSlide({
+        id: nextId('med'),
+        type: 'media',
+        mediaKind,
+        x: 200,
+        y: 150,
+        width: 360,
+        height: mediaKind === 'audio' ? 96 : 220,
+        rotation: 0,
+        opacity: 1,
+        zIndex: activeSlide.elements.length + 1,
+        src: String(reader.result ?? ''),
+        title: file.name,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleApplyTheme = (theme: ThemeSpec) => {
+    commitPresentation((prev) => ({
+      ...prev,
+      theme,
+      slides: prev.slides.map((s) => ({
+        ...s,
+        backgroundColor: theme.background,
+        backgroundGradient: undefined,
+        elements: s.elements.map((el) => {
+          if (el.type === 'text') {
+            return {
+              ...el,
+              color: theme.primaryText,
+              fontFamily: el.fontSize >= 22 ? theme.headingFont : theme.bodyFont,
+              backgroundColor: el.backgroundColor !== 'transparent' ? theme.surface : 'transparent',
+            };
+          }
+          if (el.type === 'shape') {
+            const isAccentBar = el.width < 32 || el.height < 16;
+            return {
+              ...el,
+              fill: el.fill !== 'transparent' ? (isAccentBar ? theme.accent : theme.surface) : 'transparent',
+              stroke: el.shapeKind === 'line' || el.strokeWidth > 0 ? theme.accent : el.stroke,
+              labelColor: theme.primaryText,
+            };
+          }
+          if (el.type === 'table') {
+            return {
+              ...el,
+              headerBg: theme.accent,
+              headerColor: '#FFFFFF',
+              cellBg: theme.background,
+              bandedBg: theme.surface,
+              cellColor: theme.primaryText,
+            };
+          }
+          if (el.type === 'chart') {
+            return {
+              ...el,
+              backgroundColor: theme.surface,
+              textColor: theme.primaryText,
+              series: el.series.map((sr, i) => ({
+                ...sr,
+                color: theme.chartPalette[i % theme.chartPalette.length],
+              })),
+            };
+          }
+          return el;
+        }),
+      })),
+    }));
+    notify(`Applied "${theme.name}" master theme.`);
+  };
+
+  const handleApplyDesignColorScheme = (scheme: DesignColorScheme) => {
+    commitPresentation((prev) => applyColorSchemeToPresentation(prev, scheme));
+    notify(`Applied "${scheme.name}" color palette.`);
+  };
+
+  const handleApplyDesignFontPair = (pair: DesignFontPair) => {
+    commitPresentation((prev) => applyFontPairToPresentation(prev, pair));
+    notify(`Applied "${pair.name}" font pair (${pair.headingFont} / ${pair.bodyFont}).`);
+  };
+
+  const handleApplyDesignEffectStyle = (effect: DesignEffectStyle) => {
+    commitPresentation((prev) => applyEffectStyleToPresentation(prev, effect));
+    notify(`Applied "${effect.name}" surface effect style.`);
+  };
+
+  const handleApplyDesignBackgroundStyle = (style: DesignBackgroundStyle, applyAll: boolean) => {
+    if (applyAll) {
+      commitPresentation((prev) => ({
+        ...prev,
+        slides: prev.slides.map((s) => ({
+          ...s,
+          backgroundColor: style.backgroundColor,
+          backgroundGradient: style.backgroundGradient,
+        })),
+      }));
+      notify(`Applied "${style.name}" background to all slides.`);
+    } else {
+      updateActiveSlide({
+        backgroundColor: style.backgroundColor,
+        backgroundGradient: style.backgroundGradient,
+      });
+      notify(`Applied "${style.name}" background to current slide.`);
+    }
+  };
+
+  const handleApplyTemplate = (tpl: TemplateDefinition) => {
+    const slides = tpl.buildSlides();
+    const newPres: Presentation = {
+      id: nextId('pres'),
+      title: tpl.name,
+      author: 'Alpha Slides Studio',
+      dimensions: { aspectRatio: '16:9', width: 960, height: 540 },
+      theme: tpl.theme,
+      slides,
+      updatedAt: new Date().toISOString(),
+    };
+    setPast((p) => [...p.slice(-19), presentation]);
+    setPresentation(newPres);
+    setActiveSlideId(slides[0].id);
+    setSelectedIds([]);
+    notify(`Loaded "${tpl.name}" template.`);
+  };
+
+  const handleExportPptx = async () => {
+    try {
+      const bytes = await exportToPptx(presentation);
+      const safeName = (presentation.title || 'presentation').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      downloadBinaryFile(
+        bytes,
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        `${safeName}.pptx`
+      );
+      notify('Exported PowerPoint (.pptx) archive.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'PPTX export failed');
+    }
+  };
+
+  const handleImportPptx = async (file: File) => {
+    try {
+      const buf = await file.arrayBuffer();
+      const { presentation: imported, warnings } = await importFromPptx(buf, file.name);
+      setPast((p) => [...p.slice(-19), presentation]);
+      setPresentation(imported);
+      setActiveSlideId(imported.slides[0].id);
+      setSelectedIds([]);
+      notify(
+        warnings.length > 0
+          ? `Imported ${imported.slides.length} slides (${warnings.length} unsupported Open XML objects skipped).`
+          : `Imported "${imported.title}" (${imported.slides.length} slides).`
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to import PPTX file.');
+    }
+  };
+
+  const handleReplaceSingleMatch = (match: FindMatch, query: string, replacement: string, matchCase: boolean) => {
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => {
+        if (s.id !== match.slideId) return s;
+        if (match.source === 'notes') {
+          return { ...s, notes: replaceSubstring(s.notes, query, replacement, matchCase) };
+        }
+        return {
+          ...s,
+          elements: s.elements.map((el) => {
+            if (el.id !== match.elementId) return el;
+            if (el.type === 'text') return { ...el, text: replaceSubstring(el.text, query, replacement, matchCase) };
+            if (el.type === 'shape' && el.label)
+              return { ...el, label: replaceSubstring(el.label, query, replacement, matchCase) };
+            if (el.type === 'table') {
+              return {
+                ...el,
+                rows: el.rows.map((r) => r.map((c) => replaceSubstring(c, query, replacement, matchCase))),
+              };
+            }
+            return el;
+          }),
+        };
+      }),
+    }));
+  };
+
+  const handleReplaceAllMatches = (query: string, replacement: string, matchCase: boolean): number => {
+    let count = 0;
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => {
+        const nextNotes = replaceSubstring(s.notes, query, replacement, matchCase);
+        if (nextNotes !== s.notes) count++;
+        return {
+          ...s,
+          notes: nextNotes,
+          elements: s.elements.map((el) => {
+            if (el.type === 'text') {
+              const nextText = replaceSubstring(el.text, query, replacement, matchCase);
+              if (nextText !== el.text) count++;
+              return { ...el, text: nextText };
+            }
+            if (el.type === 'shape' && el.label) {
+              const nextLabel = replaceSubstring(el.label, query, replacement, matchCase);
+              if (nextLabel !== el.label) count++;
+              return { ...el, label: nextLabel };
+            }
+            if (el.type === 'table') {
+              const nextRows = el.rows.map((r) => r.map((c) => replaceSubstring(c, query, replacement, matchCase)));
+              if (JSON.stringify(nextRows) !== JSON.stringify(el.rows)) count++;
+              return { ...el, rows: nextRows };
+            }
+            return el;
+          }),
+        };
+      }),
+    }));
+    return count;
+  };
+
+  const handleUpdateBrandKit = useCallback((next: BrandKit) => {
+    setBrandKit(next);
+    fetchJson('/api/preferences', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: 'brand_kit', value: JSON.stringify(next) }),
+    }).catch(() => undefined);
+  }, []);
+
+  const handleShuffleSlidePalette = (pal: CanvaColorPalette) => {
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => {
+        if (s.id !== activeSlide.id) return s;
+        return {
+          ...s,
+          backgroundColor: pal.background,
+          backgroundGradient: undefined,
+          elements: s.elements.map((el, idx) => {
+            if (el.type === 'text') {
+              return {
+                ...el,
+                color: pal.primaryText,
+                backgroundColor: el.backgroundColor !== 'transparent' ? pal.surface : 'transparent',
+              };
+            }
+            if (el.type === 'shape') {
+              return {
+                ...el,
+                fill: idx % 2 === 0 ? pal.accent : pal.chartPalette[idx % pal.chartPalette.length],
+              };
+            }
+            if (el.type === 'chart') {
+              return {
+                ...el,
+                backgroundColor: pal.surface,
+                textColor: pal.primaryText,
+                series: el.series.map((sr, i) => ({
+                  ...sr,
+                  color: pal.chartPalette[i % pal.chartPalette.length],
+                })),
+              };
+            }
+            return el;
+          }),
+        };
+      }),
+    }));
+    notify(`Applied "${pal.name}" palette to active slide.`);
+  };
+
+  const handleApplyBrandKitToSlide = () => {
+    const primary = brandKit.colors[0] || '#0F172A';
+    const accent = brandKit.colors[1] || '#2563EB';
+    const secondary = brandKit.colors[2] || '#0EA5E9';
+    const tertiary = brandKit.colors[3] || '#10B981';
+
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => {
+        if (s.id !== activeSlide.id) return s;
+        return {
+          ...s,
+          elements: s.elements.map((el, idx) => {
+            if (el.type === 'text') {
+              return {
+                ...el,
+                fontFamily: el.fontSize >= 24 ? brandKit.headingFont : brandKit.bodyFont,
+                color: s.backgroundColor.startsWith('#0') || s.backgroundColor.startsWith('#1') ? '#F8FAFC' : primary,
+              };
+            }
+            if (el.type === 'shape') {
+              const palette = [accent, secondary, tertiary, primary];
+              return { ...el, fill: palette[idx % palette.length] };
+            }
+            if (el.type === 'chart') {
+              return {
+                ...el,
+                series: el.series.map((sr, i) => ({
+                  ...sr,
+                  color: brandKit.colors[i % brandKit.colors.length],
+                })),
+              };
+            }
+            return el;
+          }),
+        };
+      }),
+    }));
+    notify(`Applied "${brandKit.brandName}" Brand Kit.`);
+  };
+
+  const handleStampBrandLogo = () => {
+    if (!brandKit.logoDataUrl) return;
+    addElementToSlide({
+      id: nextId('img'),
+      type: 'image',
+      x: presentation.dimensions.width - 170,
+      y: 28,
+      width: 130,
+      height: 54,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src: brandKit.logoDataUrl,
+      alt: brandKit.brandName || 'Brand Logo',
+      objectFit: 'contain',
+      borderRadius: 6,
+    });
+  };
+
+  const handleInsertSticker = (stk: CanvaSticker) => {
+    addElementToSlide({
+      id: nextId('img'),
+      type: 'image',
+      x: Math.round((presentation.dimensions.width - stk.width) / 2),
+      y: Math.round((presentation.dimensions.height - stk.height) / 2),
+      width: stk.width,
+      height: stk.height,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src: stk.src,
+      alt: stk.title,
+      objectFit: 'contain',
+      borderRadius: 0,
+    });
+  };
+
+  const handleInsertFramedPhoto = (frameShape: ImageFrameShape) => {
+    const selectedImg = selectedElements.find((e) => e.type === 'image');
+    if (selectedImg) {
+      updateElement(selectedImg.id, { frameShape }, true);
+      notify(`Updated photo frame to ${frameShape}.`);
+      return;
+    }
+    const sample = CANVA_STOCK_PHOTOS[0];
+    const size = frameShape === 'circle' || frameShape === 'hexagon' ? 240 : 280;
+    addElementToSlide({
+      id: nextId('img'),
+      type: 'image',
+      x: Math.round((presentation.dimensions.width - size) / 2),
+      y: Math.round((presentation.dimensions.height - size) / 2),
+      width: size,
+      height: size,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src: sample.src,
+      alt: `${sample.title} (${frameShape})`,
+      objectFit: 'cover',
+      borderRadius: frameShape === 'rounded' ? 18 : 6,
+      frameShape,
+    });
+  };
+
+  const handleInsertFontCombo = (combo: FontComboSpec) => {
+    const baseZ = activeSlide.elements.length + 1;
+    const created = combo.build(() => nextId('txt'), baseZ);
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id ? { ...s, elements: [...s.elements, ...created] } : s
+      ),
+    }));
+    setSelectedIds(created.map((c) => c.id));
+    notify(`Inserted "${combo.name}" typography pairing.`);
+  };
+
+  const handleInsertFontSample = (fontFamily: string) => {
+    const isArabic = ['Cairo', 'Tajawal', 'Amiri', 'IBM Plex Sans Arabic'].includes(fontFamily);
+    addElementToSlide({
+      id: nextId('txt'),
+      type: 'text',
+      x: 160,
+      y: 160,
+      width: 560,
+      height: 86,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      text: isArabic ? `نموذج نص بخط ${fontFamily}` : `${fontFamily} — Headline Sample`,
+      fontFamily,
+      fontSize: 32,
+      fontWeight: '700',
+      italic: false,
+      underline: false,
+      color: presentation.theme.primaryText,
+      backgroundColor: 'transparent',
+      align: isArabic ? 'right' : 'left',
+      listStyle: 'none',
+      lineHeight: 1.25,
+    });
+    notify(`Inserted text box with ${fontFamily}.`);
+  };
+
+  const handleInsertCanvaSlideTemplate = (tpl: CanvaSlideTemplate) => {
+    const built = tpl.buildSlide(presentation.theme, presentation.dimensions, nextId);
+    commitPresentation((prev) => {
+      const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+      const nextSlides = [...prev.slides];
+      nextSlides.splice(idx + 1, 0, built);
+      return { ...prev, slides: nextSlides };
+    });
+    setActiveSlideId(built.id);
+    setSelectedIds([]);
+    notify(`Inserted Canva slide template "${tpl.name}".`);
+  };
+
+  const handleInsertStockPhoto = (src: string, alt: string) => {
+    addElementToSlide({
+      id: nextId('img'),
+      type: 'image',
+      x: 160,
+      y: 110,
+      width: 420,
+      height: 260,
+      rotation: 0,
+      opacity: 1,
+      zIndex: activeSlide.elements.length + 1,
+      src,
+      alt,
+      objectFit: 'cover',
+      borderRadius: 12,
+      frameShape: 'rounded',
+    });
+  };
+
+  const handleSetBackgroundPhoto = (src: string) => {
+    updateActiveSlide({
+      backgroundImageUrl: src,
+      backgroundOverlay: activeSlide.backgroundOverlay ?? 0.45,
+    });
+    notify('Set slide background photo with contrast scrim.');
+  };
+
+  const handleSetImageAsBackground = (elementId: string) => {
+    const target = activeSlide.elements.find((e) => e.id === elementId);
+    if (!target || target.type !== 'image') return;
+    commitPresentation((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) =>
+        s.id === activeSlide.id
+          ? {
+              ...s,
+              backgroundImageUrl: target.src,
+              backgroundOverlay: s.backgroundOverlay ?? 0.45,
+              elements: s.elements.filter((el) => el.id !== elementId),
+            }
+          : s
+      ),
+    }));
+    setSelectedIds([]);
+    notify('Converted image into slide background.');
+  };
+
+  const defaultHeaderFooter: HeaderFooterConfig = presentation.headerFooter ?? {
+    showSlideNumber: true,
+    showDate: false,
+    dateText: new Date().toLocaleDateString(),
+    showFooter: false,
+    footerText: 'Alpha Slides',
+    skipTitleSlide: true,
+  };
+
+  return (
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#faf9f9] dark:bg-slate-950 text-[#1f1f1f] dark:text-slate-100">
+      <TopMenuAndRibbon
+        presentation={presentation}
+        activeSlide={activeSlide}
+        activeTab={activeTab}
+        darkMode={darkMode}
+        canUndo={past.length > 0}
+        canRedo={future.length > 0}
+        showGrid={showGrid}
+        showRulers={showRulers}
+        showCanvaDrawer={showCanvaDrawer}
+        showProperties={showProperties}
+        showAnimationPane={showAnimationPane}
+        ribbonCollapsed={ribbonCollapsed}
+        hasSelection={selectedIds.length > 0}
+        selectedElement={selectedSingleElement}
+        canPaste={clipboard.length > 0}
+        formatPainterActive={Boolean(formatPainterStyle)}
+        animationPainterActive={Boolean(animationPainterSpec)}
+        canReorderAnimationEarlier={selectedAnimIdx > 0}
+        canReorderAnimationLater={selectedAnimIdx >= 0 && selectedAnimIdx < activeAnimSchedule.ordered.length - 1}
+        isSaving={isSaving}
+        lastSavedText={lastSavedText}
+        onChangeTab={setActiveTab}
+        onUpdateTitle={(title) => commitPresentation((p) => ({ ...p, title }))}
+        onToggleDarkMode={() => setDarkMode((d) => !d)}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onSaveProject={() => saveToSqlite(false)}
+        onNewPresentation={() => {
+          const fresh = createInitialPresentation();
+          fresh.id = nextId('pres');
+          fresh.title = 'Untitled Presentation';
+          fresh.slides = [buildSlideFromLayout('title', fresh.theme, fresh.dimensions, 1)];
+          setPresentation(fresh);
+          setActiveSlideId(fresh.slides[0].id);
+          setSelectedIds([]);
+        }}
+        onOpenProjectsModal={() => setShowProjectsModal(true)}
+        onOpenTemplatesModal={() => setShowTemplatesModal(true)}
+        onOpenExportModal={() => setShowExportModal(true)}
+        onOpenRustModal={() => setShowRustModal(true)}
+        onOpenAiDrawer={() => setShowAiDrawer(true)}
+        onToggleAiDrawer={() => setShowAiDrawer((v) => !v)}
+        onToggleCanvaDrawer={() => setShowCanvaDrawer((v) => !v)}
+        onToggleProperties={() => setShowProperties((v) => !v)}
+        onToggleAnimationPane={() => setShowAnimationPane((v) => !v)}
+        onToggleRibbon={() => setRibbonCollapsed((v) => !v)}
+        onToggleGrid={() => setShowGrid((g) => !g)}
+        onToggleRulers={() => setShowRulers((r) => !r)}
+        onToggleFormatPainter={handleToggleFormatPainter}
+        onToggleAnimationPainter={handleToggleAnimationPainter}
+        onOpenFindReplace={() => setShowFindReplace((v) => !v)}
+        onOpenHeaderFooter={() => setShowHeaderFooter(true)}
+        onOpenCustomSizeModal={() => setShowCustomSize(true)}
+        onAddSlide={handleAddSlide}
+        onAddSlideWithLayout={handleAddSlideWithLayout}
+        onDuplicateSlide={() => handleDuplicateSlide(activeSlide.id)}
+        onDeleteSlide={() => handleDeleteSlide(activeSlide.id)}
+        onToggleHideSlide={() => handleToggleHideSlide(activeSlide.id)}
+        onAddText={handleAddText}
+        onInsertWordArt={handleInsertWordArt}
+        onInsertSymbol={handleInsertSymbol}
+        onInsertDateStamp={handleInsertDateStamp}
+        onToggleSlideNumberFooter={handleToggleSlideNumberFooter}
+        onAddShape={handleAddShape}
+        onAddChart={handleAddChart}
+        onAddTable={handleAddTable}
+        onAddEquation={handleAddEquation}
+        onInsertSmartArt={handleInsertSmartArt}
+        onInsertIcon={handleInsertIcon}
+        onInsertSticker={handleInsertSticker}
+        onInsertStockPhotoUrl={handleInsertStockPhotoUrl}
+        onInsertPhotoAlbum={handleInsertPhotoAlbum}
+        onInsertSlideScreenshot={handleInsertSlideScreenshot}
+        onInsertSlideZoom={handleInsertSlideZoom}
+        onInsertSummaryZoom={handleInsertSummaryZoom}
+        onAttachHyperlink={handleAttachHyperlink}
+        onInsertActionButton={handleInsertActionButton}
+        showCommentsDrawer={showCommentsDrawer}
+        onToggleCommentsDrawer={() => setShowCommentsDrawer((v) => !v)}
+        onUploadImage={handleUploadImage}
+        onUploadMedia={handleUploadMedia}
+        onInsertMediaUrl={handleInsertMediaUrl}
+        onCaptureScreenRecording={handleCaptureScreenRecording}
+        onRecordMicAudio={handleRecordMicAudio}
+        isRecordingMedia={isRecordingMedia}
+        selectedCount={selectedIds.length}
+        onCopyElements={handleCopyElements}
+        onCutElements={handleCutElements}
+        onPasteElements={handlePasteElements}
+        onDuplicateSelected={handleDuplicateSelected}
+        onUpdateSelectedElements={handleUpdateSelectedElements}
+        onClearSelectedFormatting={handleClearSelectedFormatting}
+        onSelectByFilter={handleSelectByFilter}
+        onLayerAction={handleLayerAction}
+        onAlignAction={handleAlignAction}
+        onDistributeAction={handleDistributeAction}
+        onGroupSelected={handleGroupSelected}
+        onUngroupSelected={handleUngroupSelected}
+        onChangeAspectRatio={(aspectRatio: AspectRatio, customW?: number, customH?: number) => {
+          const dims =
+            aspectRatio === '4:3'
+              ? { aspectRatio, width: 960, height: 720 }
+              : aspectRatio === 'custom'
+                ? { aspectRatio, width: customW ?? 1000, height: customH ?? 625 }
+                : { aspectRatio: '16:9' as const, width: 960, height: 540 };
+          commitPresentation((p) => ({ ...p, dimensions: dims }));
+        }}
+        onApplyTheme={handleApplyTheme}
+        onApplyLayoutToActive={handleApplyLayoutToActive}
+        onApplyDesignColorScheme={handleApplyDesignColorScheme}
+        onApplyDesignFontPair={handleApplyDesignFontPair}
+        onApplyDesignEffectStyle={handleApplyDesignEffectStyle}
+        onApplyDesignBackgroundStyle={handleApplyDesignBackgroundStyle}
+        onOpenFormatBackground={() => {
+          setSelectedIds([]);
+          setShowProperties(true);
+        }}
+        onUpdateSlideTransition={(patch: Partial<SlideTransition>) =>
+          updateActiveSlide({ transition: { ...activeSlide.transition, ...patch } })
+        }
+        onPreviewTransition={triggerPreviewTransition}
+        onApplyTransitionAll={() => {
+          commitPresentation((prev) => ({
+            ...prev,
+            slides: prev.slides.map((s) => ({ ...s, transition: { ...activeSlide.transition } })),
+          }));
+          notify('Applied transition to all slides.');
+        }}
+        onPreviewAnimations={() => triggerPreviewAnimations(null)}
+        onSetElementAnimationKind={handleSetElementAnimationKind}
+        onAddElementAnimation={handleAddElementAnimation}
+        onUpdateElementAnimation={handleUpdateElementAnimation}
+        onReorderSelectedAnimation={(dir) => {
+          if (selectedSingleElement) handleReorderAnimation(selectedSingleElement.id, dir);
+        }}
+        onStartSlideshow={(fromBeginning, presenter, options) => {
+          const curSettings = mergeSlideshowSettings(presentation.slideshowSettings);
+          setSlideshowState({
+            open: true,
+            startIndex: fromBeginning ? 0 : activeSlideIndex,
+            presenter: presenter || curSettings.usePresenterView,
+            mode: options?.mode ?? 'present',
+            customShowId: options?.customShowId,
+          });
+        }}
+        onUpdateSlideshowSettings={handleUpdateSlideshowSettings}
+        onSaveCustomShow={handleSaveCustomShow}
+        onDeleteCustomShow={handleDeleteCustomShow}
+        viewMode={viewMode}
+        showGuides={showGuides}
+        showNotes={showNotes}
+        zoom={zoom}
+        colorDisplayMode={colorDisplayMode}
+        viewDirection={viewDirection}
+        hasSplitWindow={Boolean(splitSlideId)}
+        onChangeViewMode={(mode) => {
+          setViewMode(mode);
+          if (mode === 'outline') setShowThumbnails(true);
+        }}
+        onToggleGuides={() => setShowGuides((g) => !g)}
+        onToggleNotes={() => setShowNotes((v) => !v)}
+        onChangeZoom={setZoom}
+        onFitToWindow={() => {
+          const rect = mainStageContainerRef.current?.getBoundingClientRect();
+          const fit = computeFitToWindowZoom(
+            rect?.width ?? window.innerWidth - 320,
+            rect?.height ?? window.innerHeight - 240,
+            presentation.dimensions.width,
+            presentation.dimensions.height
+          );
+          setZoom(fit);
+        }}
+        onChangeColorDisplayMode={setColorDisplayMode}
+        onChangeViewDirection={setViewDirection}
+        onOpenNewSplitWindow={() => {
+          if (splitSlideId) {
+            setSplitSlideId(null);
+          } else {
+            const alt = presentation.slides.find((s) => s.id !== activeSlide.id) ?? activeSlide;
+            setSplitSlideId(alt.id);
+            setViewMode('normal');
+          }
+        }}
+        onArrangeAllWindows={() => {
+          setViewMode('normal');
+          setShowThumbnails(true);
+          setShowNotes(true);
+          setThumbsWidth(212);
+          setSplitPaneWidth(320);
+          if (!splitSlideId) {
+            const alt = presentation.slides.find((s) => s.id !== activeSlide.id) ?? activeSlide;
+            setSplitSlideId(alt.id);
+          }
+          notify('Arranged all workspace windows.');
+        }}
+        onCascadeWindows={() => {
+          setViewMode('normal');
+          setShowProperties(false);
+          setShowCanvaDrawer(false);
+          setShowAnimationPane(false);
+          const alt = presentation.slides.find((s) => s.id !== activeSlide.id) ?? activeSlide;
+          setSplitSlideId(alt.id);
+          setZoom(75);
+          notify('Cascaded slide windows.');
+        }}
+        onToggleMoveSplit={() => {
+          if (!splitSlideId) {
+            const alt = presentation.slides.find((s) => s.id !== activeSlide.id) ?? activeSlide;
+            setSplitSlideId(alt.id);
+            setViewMode('normal');
+          } else {
+            setSplitPaneWidth((w) => (w > 360 ? 300 : 420));
+          }
+        }}
+        onSwitchWindowFocus={(target) => {
+          if (target === 'normal') {
+            setViewMode('normal');
+          } else if (target === 'split') {
+            setViewMode('normal');
+            if (!splitSlideId) {
+              const alt = presentation.slides.find((s) => s.id !== activeSlide.id) ?? activeSlide;
+              setSplitSlideId(alt.id);
+            }
+          } else if (target === 'outline') {
+            setViewMode('outline');
+            setShowThumbnails(true);
+          } else if (target === 'notes') {
+            setViewMode('normal');
+            setShowNotes(true);
+          }
+        }}
+        onRunMacro={(macroId: DeckMacroId) => {
+          let summary = '';
+          commitPresentation((prev) => {
+            const result = runDeckMacro(prev, macroId);
+            summary = result.summary;
+            return result.presentation;
+          });
+          if (summary) notify(summary);
+        }}
+        onImportPptx={handleImportPptx}
+        onExportPptx={handleExportPptx}
+        onSaveJsonFile={() => {
+          const blob = new Blob([JSON.stringify(presentation, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${(presentation.title || 'deck').replace(/[^a-zA-Z0-9_-]+/g, '_')}.rps.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }}
+        onOpenJsonFile={(file) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const loaded = JSON.parse(String(reader.result ?? '')) as Presentation;
+              if (!Array.isArray(loaded.slides) || loaded.slides.length === 0) {
+                throw new Error('Invalid .rps presentation file');
+              }
+              setPresentation(loaded);
+              setActiveSlideId(loaded.slides[0].id);
+              setSelectedIds([]);
+              notify(`Opened "${loaded.title}".`);
+            } catch (err) {
+              notify(err instanceof Error ? err.message : 'Unable to parse file');
+            }
+          };
+          reader.readAsText(file);
+        }}
+      />
+
+      {/* Main Studio Workspace across View Modes */}
+      <div
+        className={`flex-1 flex min-h-0 overflow-hidden ${
+          viewDirection === 'rtl' ? 'flex-row-reverse' : 'flex-row'
+        }`}
+      >
+        {viewMode === 'sorter' ? (
+          <SlideSorterView
+            presentation={presentation}
+            activeSlideId={activeSlide.id}
+            onSelectSlide={(id) => {
+              setActiveSlideId(id);
+              setSelectedIds([]);
+            }}
+            onOpenSlideInNormal={(id) => {
+              setActiveSlideId(id);
+              setSelectedIds([]);
+              setViewMode('normal');
+            }}
+            onAddSlide={handleAddSlide}
+            onDuplicateSlide={handleDuplicateSlide}
+            onDeleteSlide={handleDeleteSlide}
+            onToggleHideSlide={handleToggleHideSlide}
+            onReorderSlides={handleReorderSlides}
+          />
+        ) : viewMode === 'notes_page' ? (
+          <NotesPageView
+            presentation={presentation}
+            slide={activeSlide}
+            slideIndex={activeSlideIndex}
+            colorDisplayMode={colorDisplayMode}
+            onChangeSlide={(idx) => {
+              const target = presentation.slides[idx];
+              if (target) {
+                setActiveSlideId(target.id);
+                setSelectedIds([]);
+              }
+            }}
+            onUpdateNotes={(notes) => updateActiveSlide({ notes })}
+            onBackToNormal={() => setViewMode('normal')}
+          />
+        ) : viewMode === 'reading' ? (
+          <ReadingView
+            presentation={presentation}
+            slideIndex={activeSlideIndex}
+            colorDisplayMode={colorDisplayMode}
+            onChangeSlide={(idx) => {
+              const target = presentation.slides[idx];
+              if (target) {
+                setActiveSlideId(target.id);
+                setSelectedIds([]);
+              }
+            }}
+            onLaunchFullscreenShow={() =>
+              setSlideshowState({
+                open: true,
+                startIndex: activeSlideIndex,
+                presenter: false,
+                mode: 'present',
+              })
+            }
+            onBackToNormal={() => setViewMode('normal')}
+          />
+        ) : viewMode === 'slide_master' ? (
+          <SlideMasterView
+            presentation={presentation}
+            activeSlide={activeSlide}
+            headerFooter={defaultHeaderFooter}
+            onUpdateTheme={(themePatch, applyToSlides) => {
+              commitPresentation((prev) => ({
+                ...prev,
+                theme: { ...prev.theme, ...themePatch },
+                slides: applyToSlides
+                  ? prev.slides.map((s) => ({
+                      ...s,
+                      backgroundColor: themePatch.background ?? s.backgroundColor,
+                      elements: s.elements.map((el) =>
+                        el.type === 'text'
+                          ? {
+                              ...el,
+                              fontFamily:
+                                el.fontSize >= 22
+                                  ? themePatch.headingFont ?? el.fontFamily
+                                  : themePatch.bodyFont ?? el.fontFamily,
+                              color: themePatch.primaryText ?? el.color,
+                            }
+                          : el
+                      ),
+                    }))
+                  : prev.slides,
+              }));
+            }}
+            onUpdateHeaderFooter={(headerFooter) =>
+              commitPresentation((prev) => ({ ...prev, headerFooter }))
+            }
+            onCloseMaster={() => setViewMode('normal')}
+          />
+        ) : viewMode === 'handout_master' ? (
+          <HandoutMasterView
+            presentation={presentation}
+            slidesPerPage={handoutSlidesPerPage}
+            headerFooter={defaultHeaderFooter}
+            colorDisplayMode={colorDisplayMode}
+            onChangeSlidesPerPage={setHandoutSlidesPerPage}
+            onUpdateHeaderFooter={(headerFooter) =>
+              commitPresentation((prev) => ({ ...prev, headerFooter }))
+            }
+            onExportHandoutPdf={async () => {
+              const safeName = (presentation.title || 'presentation').replace(/[^a-zA-Z0-9_-]+/g, '_');
+              await exportPresentationAsPdf(presentation, {
+                slides: presentation.slides,
+                includeNotes: false,
+                filename: `${safeName}_handout.pdf`,
+              });
+              notify('Exported Handout PDF.');
+            }}
+            onCloseMaster={() => setViewMode('normal')}
+          />
+        ) : viewMode === 'notes_master' ? (
+          <NotesMasterView
+            presentation={presentation}
+            slide={activeSlide}
+            headerFooter={defaultHeaderFooter}
+            onUpdateHeaderFooter={(headerFooter) =>
+              commitPresentation((prev) => ({ ...prev, headerFooter }))
+            }
+            onCloseMaster={() => setViewMode('normal')}
+          />
+        ) : (
+          <>
+            {viewMode === 'outline' ? (
+              <>
+                <OutlinePanel
+                  presentation={presentation}
+                  activeSlideId={activeSlide.id}
+                  width={Math.max(240, thumbsWidth)}
+                  onSelectSlide={(id) => {
+                    setActiveSlideId(id);
+                    setSelectedIds([]);
+                  }}
+                  onUpdateSlideTitle={(slideId, title) => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      slides: prev.slides.map((s) => (s.id === slideId ? { ...s, title } : s)),
+                    }));
+                  }}
+                  onUpdateTextElement={(slideId, elementId, text) => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      slides: prev.slides.map((s) =>
+                        s.id === slideId
+                          ? {
+                              ...s,
+                              elements: s.elements.map((el) =>
+                                el.id === elementId && el.type === 'text' ? { ...el, text } : el
+                              ),
+                            }
+                          : s
+                      ),
+                    }));
+                  }}
+                  onAddSlide={handleAddSlide}
+                  onCloseOutline={() => setViewMode('normal')}
+                />
+                <ResizeHandle
+                  direction="vertical"
+                  edge="right"
+                  size={Math.max(240, thumbsWidth)}
+                  min={220}
+                  max={420}
+                  onResize={setThumbsWidth}
+                />
+              </>
+            ) : (
+              showThumbnails && (
+                <>
+                  <SlideThumbnails
+                    presentation={presentation}
+                    activeSlideId={activeSlide.id}
+                    selectedForExport={selectedForExport}
+                    width={thumbsWidth}
+                    isExpanded={thumbsWidth > 260}
+                    onToggleExpand={() => setThumbsWidth((w) => (w > 260 ? 212 : 330))}
+                    onClose={() => setShowThumbnails(false)}
+                    onSelectSlide={(id) => {
+                      setActiveSlideId(id);
+                      setSelectedIds([]);
+                    }}
+                    onAddSlide={handleAddSlide}
+                    onDuplicateSlide={handleDuplicateSlide}
+                    onDeleteSlide={handleDeleteSlide}
+                    onToggleHideSlide={handleToggleHideSlide}
+                    onReorderSlides={handleReorderSlides}
+                    onToggleExportSelect={(id) => {
+                      setSelectedForExport((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(id)) next.delete(id);
+                        else next.add(id);
+                        return next;
+                      });
+                    }}
+                  />
+                  <ResizeHandle
+                    direction="vertical"
+                    edge="right"
+                    size={thumbsWidth}
+                    min={160}
+                    max={380}
+                    onResize={setThumbsWidth}
+                  />
+                </>
+              )
+            )}
+
+            {showCanvaDrawer && (
+              <>
+                <CanvaStudioDrawer
+                  brandKit={brandKit}
+                  activeSlide={activeSlide}
+                  dimensions={presentation.dimensions}
+                  width={canvaWidth}
+                  isExpanded={canvaWidth > 340}
+                  onToggleExpand={() => setCanvaWidth((w) => (w > 340 ? 288 : 420))}
+                  onUpdateBrandKit={handleUpdateBrandKit}
+                  onApplyBrandKitToSlide={handleApplyBrandKitToSlide}
+                  onStampBrandLogo={handleStampBrandLogo}
+                  onShufflePalette={handleShuffleSlidePalette}
+                  onApplyLayout={handleApplyLayoutToActive}
+                  onInsertCanvaSlideTemplate={handleInsertCanvaSlideTemplate}
+                  onInsertGeneratedSlides={(newSlides, newTitle, recommendedTheme) => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      title: newTitle || prev.title,
+                      theme: recommendedTheme ?? prev.theme,
+                      slides: [...prev.slides, ...newSlides],
+                    }));
+                    setActiveSlideId(newSlides[0].id);
+                    setSelectedIds([]);
+                    notify(`Canva AI inserted ${newSlides.length} slide(s).`);
+                  }}
+                  onReplaceWithGeneratedDeck={(newSlides, newTitle, recommendedTheme) => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      title: newTitle || prev.title,
+                      theme: recommendedTheme ?? prev.theme,
+                      slides: newSlides,
+                    }));
+                    setActiveSlideId(newSlides[0].id);
+                    setSelectedIds([]);
+                    notify(`Canva AI generated "${newTitle}" (${newSlides.length} slides).`);
+                  }}
+                  onReplaceActiveSlide={(remixedSlide) => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      slides: prev.slides.map((s) => (s.id === activeSlide.id ? remixedSlide : s)),
+                    }));
+                    setSelectedIds([]);
+                    notify('Remixed active slide with Canva AI.');
+                  }}
+                  onAddShape={handleAddShape}
+                  onInsertSticker={handleInsertSticker}
+                  onInsertFramedPhoto={handleInsertFramedPhoto}
+                  onInsertFontCombo={handleInsertFontCombo}
+                  onInsertFontSample={handleInsertFontSample}
+                  onInsertPhoto={handleInsertStockPhoto}
+                  onSetBackgroundPhoto={handleSetBackgroundPhoto}
+                  onClose={() => setShowCanvaDrawer(false)}
+                />
+                <ResizeHandle
+                  direction="vertical"
+                  edge="right"
+                  size={canvaWidth}
+                  min={240}
+                  max={480}
+                  onResize={setCanvaWidth}
+                />
+              </>
+            )}
+
+            <div ref={mainStageContainerRef} className="flex-1 flex flex-col min-w-0 min-h-0">
+              <SlideCanvas
+                slide={activeSlide}
+                slideIndex={activeSlideIndex}
+                presentation={presentation}
+                zoom={zoom}
+                showGrid={showGrid}
+                showRulers={showRulers}
+                showGuides={showGuides}
+                colorDisplayMode={colorDisplayMode}
+                selectedIds={selectedIds}
+                animPreviewTick={animPreviewTick}
+                animPreviewTargetId={animPreviewTargetId}
+                transitionPreviewTick={transitionPreviewTick}
+                showAnimationBadges={activeTab === 'animations' || showAnimationPane}
+                formatPainterActive={Boolean(formatPainterStyle)}
+                animationPainterActive={Boolean(animationPainterSpec)}
+                onSelectElements={setSelectedIds}
+                onApplyFormatPainter={handleApplyFormatPainter}
+                onApplyAnimationPainter={handleApplyAnimationPainter}
+                onUpdateElement={updateElement}
+                onOpenChartEditor={setEditingChartId}
+                onDuplicateSelected={handleDuplicateSelected}
+                onDeleteSelected={handleDeleteSelected}
+                onLayerAction={handleLayerAction}
+                onSetImageAsBackground={handleSetImageAsBackground}
+                onOpenProperties={() => setShowProperties(true)}
+              />
+
+              {/* Resizable & Hideable Speaker Notes Pane (hidden by default so canvas stays unobstructed) */}
+              {showNotes && (
+                <>
+                  <ResizeHandle
+                    direction="horizontal"
+                    edge="top"
+                    size={notesHeight}
+                    min={72}
+                    max={300}
+                    onResize={setNotesHeight}
+                  />
+                  <div className="bg-white dark:bg-slate-900 shrink-0 flex flex-col">
+                    <div className="px-4 py-1.5 flex items-center justify-between text-xs font-medium text-[#444746] dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <StickyNote className="w-3.5 h-3.5" /> Speaker Notes
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setNotesHeight((h) => (h > 160 ? 110 : 220))}
+                          className="w-7 h-7 inline-flex items-center justify-center rounded-full text-[#737373] hover:text-black dark:hover:text-white hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+                          title={notesHeight > 160 ? 'Shrink Notes' : 'Expand Notes'}
+                        >
+                          {notesHeight > 160 ? (
+                            <Minimize2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <Maximize2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => setShowNotes(false)}
+                          className="w-7 h-7 inline-flex items-center justify-center rounded-full text-[#737373] hover:text-black dark:hover:text-white hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+                          title="Hide Speaker Notes"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      dir="auto"
+                      style={{ height: notesHeight }}
+                      value={activeSlide.notes}
+                      onChange={(e) => updateActiveSlide({ notes: e.target.value })}
+                      placeholder="Write speaker notes for Presenter View and PDF handouts..."
+                      className="w-full px-4 py-2 text-xs bg-[#faf9f9] dark:bg-slate-950/40 text-[#1f1f1f] dark:text-slate-200 outline-none resize-none"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            {splitSlideId && (
+              <>
+                <ResizeHandle
+                  direction="vertical"
+                  edge="left"
+                  size={splitPaneWidth}
+                  min={240}
+                  max={480}
+                  onResize={setSplitPaneWidth}
+                />
+                <SplitSlidePane
+                  presentation={presentation}
+                  splitSlideId={splitSlideId}
+                  width={splitPaneWidth}
+                  colorDisplayMode={colorDisplayMode}
+                  onChangeSplitSlide={setSplitSlideId}
+                  onFocusInMainEditor={(id) => {
+                    setActiveSlideId(id);
+                    setSelectedIds([]);
+                  }}
+                  onCloseSplit={() => setSplitSlideId(null)}
+                />
+              </>
+            )}
+
+            {showProperties && (
+              <>
+                <ResizeHandle
+                  direction="vertical"
+                  edge="left"
+                  size={propsWidth}
+                  min={240}
+                  max={460}
+                  onResize={setPropsWidth}
+                />
+                <PropertiesPanel
+                  presentation={presentation}
+                  slide={activeSlide}
+                  selectedElements={selectedElements}
+                  width={propsWidth}
+                  isExpanded={propsWidth > 340}
+                  onToggleExpand={() => setPropsWidth((w) => (w > 340 ? 288 : 410))}
+                  onClose={() => setShowProperties(false)}
+                  onUpdateSlide={updateActiveSlide}
+                  onApplyBackgroundAll={() => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      slides: prev.slides.map((s) => ({
+                        ...s,
+                        backgroundColor: activeSlide.backgroundColor,
+                        backgroundGradient: activeSlide.backgroundGradient,
+                        backgroundImageUrl: activeSlide.backgroundImageUrl,
+                        backgroundOverlay: activeSlide.backgroundOverlay,
+                      })),
+                    }));
+                    notify('Applied background to all slides.');
+                  }}
+                  onApplyLayout={handleApplyLayoutToActive}
+                  onUpdateElement={(id, patch) => updateElement(id, patch, true)}
+                  onDeleteSelected={handleDeleteSelected}
+                  onDuplicateSelected={handleDuplicateSelected}
+                  onLayerAction={handleLayerAction}
+                  onAlignAction={handleAlignAction}
+                  onDistributeAction={handleDistributeAction}
+                  onGroupSelected={handleGroupSelected}
+                  onUngroupSelected={handleUngroupSelected}
+                  onOpenChartEditor={setEditingChartId}
+                  onPreviewAnimations={() => triggerPreviewAnimations(null)}
+                  onPreviewTransition={triggerPreviewTransition}
+                  onApplyTransitionAll={() => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      slides: prev.slides.map((s) => ({ ...s, transition: { ...activeSlide.transition } })),
+                    }));
+                    notify('Applied transition to all slides.');
+                  }}
+                  onOpenAnimationPane={() => setShowAnimationPane(true)}
+                  onSetImageAsBackground={handleSetImageAsBackground}
+                />
+              </>
+            )}
+
+            {showAnimationPane && (
+              <>
+                <ResizeHandle
+                  direction="vertical"
+                  edge="left"
+                  size={animPaneWidth}
+                  min={250}
+                  max={480}
+                  onResize={setAnimPaneWidth}
+                />
+                <AnimationPane
+                  slide={activeSlide}
+                  selectedIds={selectedIds}
+                  width={animPaneWidth}
+                  isExpanded={animPaneWidth > 360}
+                  onToggleExpand={() => setAnimPaneWidth((w) => (w > 360 ? 308 : 440))}
+                  onClose={() => setShowAnimationPane(false)}
+                  onSelectElement={(id) => setSelectedIds([id])}
+                  onUpdateElement={(id, patch) => updateElement(id, patch, true)}
+                  onReorderAnimation={handleReorderAnimation}
+                  onPreviewAll={() => triggerPreviewAnimations(null)}
+                  onPreviewSingle={(id) => triggerPreviewAnimations(id)}
+                />
+              </>
+            )}
+
+            {showCommentsDrawer && (
+              <aside className="w-72 shrink-0 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col">
+                <div className="h-11 px-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-amber-600" />
+                    Slide Comments ({activeSlide.comments?.length ?? 0})
+                  </span>
+                  <button
+                    onClick={() => setShowCommentsDrawer(false)}
+                    className="w-7 h-7 inline-flex items-center justify-center rounded-full text-[#737373] hover:text-black dark:hover:text-white hover:bg-[#f2f0f0] dark:hover:bg-slate-800"
+                    title="Close Comments"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                  {(!activeSlide.comments || activeSlide.comments.length === 0) ? (
+                    <p className="text-[11px] text-[#737373] py-6 text-center">
+                      No comments on Slide {activeSlideIndex + 1} yet. Add review feedback below.
+                    </p>
+                  ) : (
+                    activeSlide.comments.map((cmt) => (
+                      <div
+                        key={cmt.id}
+                        className="p-2.5 rounded-[16px] bg-[#faf9f9] dark:bg-slate-800/70 space-y-1 text-xs"
+                      >
+                        <div className="flex items-center justify-between text-[10px] text-[#737373]">
+                          <span className="font-semibold text-[#1f1f1f] dark:text-slate-200">{cmt.author}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span>{cmt.createdAt}</span>
+                            <button
+                              onClick={() => handleDeleteSlideComment(cmt.id)}
+                              className="text-rose-500 hover:text-rose-600"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                        <p dir="auto" className="text-[11px] text-[#1f1f1f] dark:text-slate-100 whitespace-pre-wrap">
+                          {cmt.text}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleAddSlideComment(commentDraft);
+                  }}
+                  className="p-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5"
+                >
+                  <input
+                    dir="auto"
+                    value={commentDraft}
+                    onChange={(e) => setCommentDraft(e.target.value)}
+                    placeholder="Add review comment..."
+                    className="flex-1 px-3 py-1.5 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-xs outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="w-8 h-8 rounded-full bg-[#9dd2ff] text-black inline-flex items-center justify-center shrink-0 hover:bg-[#8bc8fc]"
+                    title="Post Comment"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              </aside>
+            )}
+          </>
+        )}
+
+        {showAiDrawer && (
+          <>
+            <ResizeHandle
+              direction="vertical"
+              edge="left"
+              size={aiWidth}
+              min={260}
+              max={520}
+              onResize={setAiWidth}
+            />
+            <AiAssistantDrawer
+              activeSlide={activeSlide}
+              theme={presentation.theme}
+              currentTitle={presentation.title}
+              width={aiWidth}
+              isExpanded={aiWidth > 380}
+              onToggleExpand={() => setAiWidth((w) => (w > 380 ? 320 : 460))}
+              onClose={() => setShowAiDrawer(false)}
+              onInsertSlides={(newSlides, newTitle) => {
+                commitPresentation((prev) => ({
+                  ...prev,
+                  title: newTitle || prev.title,
+                  slides: [...prev.slides, ...newSlides],
+                }));
+                setActiveSlideId(newSlides[0].id);
+              }}
+              onReplaceDeck={(newSlides, newTitle, recommendedTheme) => {
+                commitPresentation((prev) => ({
+                  ...prev,
+                  title: newTitle || prev.title,
+                  theme: recommendedTheme ?? prev.theme,
+                  slides: newSlides,
+                }));
+                setActiveSlideId(newSlides[0].id);
+                setSelectedIds([]);
+                notify(`AI Agent generated "${newTitle}" (${newSlides.length} slides).`);
+              }}
+              onUpdateSlideNotes={(notes) => updateActiveSlide({ notes })}
+              onApplyImprovedText={(newText) => {
+                const target =
+                  selectedElements.find((e) => e.type === 'text') ??
+                  activeSlide.elements.find((e) => e.type === 'text');
+                if (target) {
+                  updateElement(target.id, { text: newText });
+                }
+              }}
+              onInsertChart={(chart) => addElementToSlide(chart)}
+            />
+          </>
+        )}
+      </div>
+
+      {/* Bottom Status Bar with Window Dock, View Switcher & Zoom Controls */}
+      <footer className="h-10 px-4 bg-white dark:bg-slate-900 flex items-center justify-between gap-2 text-[12px] text-[#444746] dark:text-slate-400 shrink-0 select-none overflow-x-auto">
+        <div className="flex items-center gap-2.5 tabular-nums whitespace-nowrap shrink-0">
+          <span>
+            Slide {activeSlideIndex + 1} of {presentation.slides.length}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {presentation.dimensions.width} × {presentation.dimensions.height} ({presentation.dimensions.aspectRatio})
+          </span>
+          <span aria-hidden="true" className="hidden md:inline">·</span>
+          <span className="hidden md:inline">{presentation.theme.name}</span>
+        </div>
+
+        {/* Workspace Window Visibility Dock */}
+        <div className="flex items-center gap-1 p-1 rounded-full bg-[#f2f0f0] dark:bg-slate-800 shrink-0">
+          <button
+            onClick={() => setShowThumbnails((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+              showThumbnails
+                ? 'bg-white dark:bg-slate-900 text-black dark:text-white elevation-card'
+                : 'text-[#444746] hover:text-black dark:hover:text-white'
+            }`}
+            title="Show/Hide Slides Sidebar"
+          >
+            <Layers className="w-3 h-3" /> Slides
+          </button>
+          <button
+            onClick={() => setShowCanvaDrawer((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+              showCanvaDrawer
+                ? 'bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950'
+                : 'text-[#444746] hover:text-black dark:hover:text-white'
+            }`}
+            title="Show/Hide Design Studio"
+          >
+            <Palette className="w-3 h-3" /> Design
+          </button>
+          <button
+            onClick={() => setShowProperties((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+              showProperties
+                ? 'bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950'
+                : 'text-[#444746] hover:text-black dark:hover:text-white'
+            }`}
+            title="Show/Hide Properties Panel"
+          >
+            <PanelRight className="w-3 h-3" /> Properties
+          </button>
+          <button
+            onClick={() => setShowAiDrawer((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+              showAiDrawer
+                ? 'bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950'
+                : 'text-[#444746] hover:text-black dark:hover:text-white'
+            }`}
+            title="Show/Hide AI Agent"
+          >
+            <Sparkles className="w-3 h-3" /> AI
+          </button>
+          <button
+            onClick={() => setShowNotes((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+              showNotes
+                ? 'bg-white dark:bg-slate-900 text-black dark:text-white elevation-card'
+                : 'text-[#444746] hover:text-black dark:hover:text-white'
+            }`}
+            title="Show/Hide Speaker Notes"
+          >
+            <StickyNote className="w-3 h-3" /> Notes
+          </button>
+          <button
+            onClick={() => {
+              const anyOpen = showThumbnails || showCanvaDrawer || showProperties || showAiDrawer || showNotes;
+              if (anyOpen) {
+                setShowThumbnails(false);
+                setShowCanvaDrawer(false);
+                setShowProperties(false);
+                setShowAiDrawer(false);
+                setShowNotes(false);
+              } else {
+                setShowThumbnails(true);
+              }
+            }}
+            className="inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap text-[#0b57d0] dark:text-sky-400 hover:bg-white/70 dark:hover:bg-slate-700 transition-colors"
+            title="Hide All Panels (Focus Canvas) / Restore Slides"
+          >
+            {showThumbnails || showCanvaDrawer || showProperties || showAiDrawer || showNotes ? (
+              <Maximize2 className="w-3 h-3" />
+            ) : (
+              <Minimize2 className="w-3 h-3" />
+            )}{' '}
+            Focus
+          </button>
+        </div>
+
+        {toast && (
+          <div className="px-3.5 py-1 rounded-full bg-[#9dd2ff] text-black dark:bg-sky-400 dark:text-slate-950 font-medium truncate max-w-xs shrink-0">
+            {toast}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-0.5 p-1 rounded-full bg-[#f2f0f0] dark:bg-slate-800">
+            <button
+              onClick={() => setViewMode('normal')}
+              className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                viewMode === 'normal'
+                  ? 'bg-white dark:bg-slate-900 text-black dark:text-white elevation-card'
+                  : 'text-[#444746] hover:text-black dark:hover:text-white'
+              }`}
+              title="Normal Editor View"
+            >
+              <PanelLeft className="w-3 h-3" /> Normal
+            </button>
+            <button
+              onClick={() => {
+                setViewMode('outline');
+                setShowThumbnails(true);
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                viewMode === 'outline'
+                  ? 'bg-white dark:bg-slate-900 text-black dark:text-white elevation-card'
+                  : 'text-[#444746] hover:text-black dark:hover:text-white'
+              }`}
+              title="Outline Text View"
+            >
+              Outline
+            </button>
+            <button
+              onClick={() => setViewMode('sorter')}
+              className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                viewMode === 'sorter'
+                  ? 'bg-white dark:bg-slate-900 text-black dark:text-white elevation-card'
+                  : 'text-[#444746] hover:text-black dark:hover:text-white'
+              }`}
+              title="Slide Sorter Grid View"
+            >
+              <LayoutGrid className="w-3 h-3" /> Sorter
+            </button>
+            <button
+              onClick={() => setViewMode('reading')}
+              className={`inline-flex items-center gap-1 px-2.5 h-6 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                viewMode === 'reading'
+                  ? 'bg-white dark:bg-slate-900 text-black dark:text-white elevation-card'
+                  : 'text-[#444746] hover:text-black dark:hover:text-white'
+              }`}
+              title="Reading View"
+            >
+              Reading
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setZoom((z) => Math.max(35, z - 10))}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 hover:text-black dark:hover:text-white transition-colors"
+              aria-label="Zoom out"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <input
+              type="range"
+              min={35}
+              max={175}
+              step={5}
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="w-20 accent-[#0b57d0]"
+              aria-label="Canvas Zoom"
+            />
+            <button
+              onClick={() => setZoom((z) => Math.min(175, z + 10))}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 hover:text-black dark:hover:text-white transition-colors"
+              aria-label="Zoom in"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setZoom(85)}
+              className="font-mono tabular-nums w-10 text-right hover:text-black dark:hover:text-white"
+              title="Reset Zoom"
+            >
+              {zoom}%
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* Modals */}
+      {showFindReplace && (
+        <FindReplaceBar
+          presentation={presentation}
+          onJumpToMatch={(m) => {
+            setViewMode('normal');
+            setActiveSlideId(m.slideId);
+            setSelectedIds(m.elementId ? [m.elementId] : []);
+          }}
+          onReplaceCurrent={handleReplaceSingleMatch}
+          onReplaceAll={handleReplaceAllMatches}
+          onClose={() => setShowFindReplace(false)}
+        />
+      )}
+
+      {showHeaderFooter && (
+        <HeaderFooterModal
+          config={defaultHeaderFooter}
+          onApply={(headerFooter) => {
+            commitPresentation((prev) => ({ ...prev, headerFooter }));
+            notify('Updated slide Header & Footer.');
+          }}
+          onClose={() => setShowHeaderFooter(false)}
+        />
+      )}
+
+      {showCustomSize && (
+        <CustomSlideSizeModal
+          dimensions={presentation.dimensions}
+          onApply={(dimensions, magicResize) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              dimensions,
+              slides: magicResize
+                ? scaleElementsForResize(prev.slides, prev.dimensions, dimensions)
+                : prev.slides,
+            }));
+            notify(
+              magicResize
+                ? `Magic Resized deck to ${dimensions.width} × ${dimensions.height}.`
+                : `Updated slide size to ${dimensions.width} × ${dimensions.height}.`
+            );
+          }}
+          onClose={() => setShowCustomSize(false)}
+        />
+      )}
+
+      {editingChart && (
+        <ChartDataEditorModal
+          chart={editingChart}
+          onChange={(updated) => updateElement(editingChart.id, updated, true)}
+          onClose={() => setEditingChartId(null)}
+        />
+      )}
+
+      {showTemplatesModal && (
+        <TemplatesModal
+          onApplyTemplate={handleApplyTemplate}
+          onClose={() => setShowTemplatesModal(false)}
+        />
+      )}
+
+      {showProjectsModal && (
+        <ProjectsModal
+          onLoadProject={(loaded) => {
+            setPresentation(loaded);
+            setActiveSlideId(loaded.slides[0]?.id ?? '');
+            setSelectedIds([]);
+          }}
+          onClose={() => setShowProjectsModal(false)}
+        />
+      )}
+
+      {showExportModal && (
+        <ExportModal
+          slideCount={presentation.slides.length}
+          selectedCount={selectedForExport.size}
+          onExportPdf={async (scope, includeNotes) => {
+            const targetSlides =
+              scope === 'current'
+                ? [activeSlide]
+                : scope === 'selected'
+                  ? presentation.slides.filter((s) => selectedForExport.has(s.id))
+                  : presentation.slides;
+            const safeName = (presentation.title || 'presentation').replace(/[^a-zA-Z0-9_-]+/g, '_');
+            await exportPresentationAsPdf(presentation, {
+              slides: targetSlides.length > 0 ? targetSlides : [activeSlide],
+              includeNotes,
+              filename: `${safeName}.pdf`,
+            });
+            notify(`Exported ${targetSlides.length} slide(s) to PDF.`);
+          }}
+          onExportImage={async (format) => {
+            const base = `slide_${activeSlideIndex + 1}`;
+            if (format === 'svg') {
+              exportSlideAsSvg(activeSlide, presentation, `${base}.svg`);
+            } else {
+              await exportSlideAsImage(activeSlide, presentation, format, `${base}.${format}`);
+            }
+            notify(`Exported current slide as ${format.toUpperCase()}.`);
+          }}
+          onExportPptx={handleExportPptx}
+          onClose={() => setShowExportModal(false)}
+        />
+      )}
+
+      {showRustModal && <RustArchitectureModal onClose={() => setShowRustModal(false)} />}
+
+      {slideshowState.open && (
+        <SlideshowModal
+          presentation={presentation}
+          initialSlideIndex={slideshowState.startIndex}
+          presenterMode={slideshowState.presenter}
+          mode={slideshowState.mode}
+          customShowId={slideshowState.customShowId}
+          onSaveRehearsedTimings={handleSaveRehearsedTimings}
+          onAttachRecordedAudio={handleAttachRecordedAudio}
+          onClose={() => setSlideshowState((s) => ({ ...s, open: false }))}
+        />
+      )}
+    </div>
+  );
+}

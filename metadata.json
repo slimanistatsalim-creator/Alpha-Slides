@@ -1,0 +1,6 @@
+{
+  "name": "Rust Presentation Studio",
+  "description": "Professional WYSIWYG presentation studio with Open XML PPTX import/export, advanced data visualization, slide animations, PDF export, SQLite persistence, and modular Rust core architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

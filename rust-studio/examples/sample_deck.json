@@ -1,0 +1,52 @@
+{
+  "id": "example-rust-deck",
+  "title": "Quantitative Systems Performance Review",
+  "author": "Engineering Architecture Team",
+  "dimensions": {
+    "aspect_ratio": "Widescreen16x9",
+    "width": 960,
+    "height": 540
+  },
+  "theme": {
+    "id": "slate-executive",
+    "name": "Slate Executive",
+    "background": "#FFFFFF",
+    "surface": "#F8FAFC",
+    "primary_text": "#0F172A",
+    "accent": "#2563EB",
+    "heading_font": "Plus Jakarta Sans",
+    "body_font": "DM Sans"
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "title": "Executive Overview",
+      "background_color": "#FFFFFF",
+      "transition": { "kind": "Fade", "duration_ms": 400 },
+      "notes": "Open with Q4 latency improvements and memory reduction highlights.",
+      "elements": [
+        {
+          "type": "Text",
+          "id": "t1",
+          "x": 56,
+          "y": 140,
+          "width": 840,
+          "height": 96,
+          "rotation": 0,
+          "opacity": 1,
+          "z_index": 1,
+          "group_id": null,
+          "animation": null,
+          "text": "Zero-Copy Runtime & Rendering Benchmarks",
+          "font_family": "Plus Jakarta Sans",
+          "font_size": 36,
+          "bold": true,
+          "italic": false,
+          "color": "#0F172A",
+          "align": "left"
+        }
+      ]
+    }
+  ],
+  "updated_at": "2026-12-05T07:30:00Z"
+}

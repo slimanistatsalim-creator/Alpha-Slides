@@ -1,0 +1,25 @@
+[package]
+name = "rust-presentation-studio"
+version = "0.1.0"
+edition = "2021"
+description = "Professional native desktop presentation editor built in Rust with eframe/egui, Open XML PPTX compatibility, statistical charts, and SQLite persistence."
+license = "Apache-2.0"
+
+[dependencies]
+eframe = "0.30"
+egui = "0.30"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "time"] }
+zip = "2.2"
+quick-xml = "0.37"
+printpdf = "0.7"
+image = "0.25"
+thiserror = "2.0"
+uuid = { version = "1.11", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+reqwest = { version = "0.12", features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3.14"

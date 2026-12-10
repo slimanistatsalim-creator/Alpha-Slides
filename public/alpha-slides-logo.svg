@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <linearGradient id="alphaSlideBg" x1="4" y1="6" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="55%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#0EA5E9" />
+    </linearGradient>
+    <linearGradient id="alphaSlideBack" x1="8" y1="3" x2="36" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#1D4ED8" stop-opacity="0.25" />
+    </linearGradient>
+    <linearGradient id="alphaApex" x1="14" y1="10" x2="26" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E0F2FE" />
+    </linearGradient>
+  </defs>
+  <!-- Back stacked slide frame -->
+  <rect x="8" y="4" width="28" height="22" rx="4.5" fill="url(#alphaSlideBack)" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1" />
+  <!-- Primary foreground slide card -->
+  <rect x="4" y="9" width="29" height="24" rx="5.5" fill="url(#alphaSlideBg)" />
+  <!-- Subtle inner architectural rim -->
+  <rect x="4.6" y="9.6" width="27.8" height="22.8" rx="5" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.2" />
+  <!-- Geometric Alpha (A) apex monogram -->
+  <path d="M18.5 13.5L11.2 28.5H14.9L16.3 25.3H20.7L22.1 28.5H25.8L18.5 13.5ZM17.35 22.6L18.5 19.7L19.65 22.6H17.35Z" fill="url(#alphaApex)" />
+  <!-- Precision data bar / slide focal accent -->
+  <rect x="26.5" y="14.5" width="3" height="14" rx="1.5" fill="#F59E0B" />
+  <circle cx="28" cy="12" r="1.4" fill="#FCD34D" />
+</svg>
