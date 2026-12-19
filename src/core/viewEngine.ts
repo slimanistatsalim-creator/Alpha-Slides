@@ -15,9 +15,29 @@ export function computeFitToWindowZoom(
   return Math.max(35, Math.min(175, Math.round((ratio * 100) / 5) * 5));
 }
 
+export interface VisionModeOption {
+  id: ColorDisplayMode;
+  label: string;
+  description: string;
+}
+
+export const VISION_SIMULATION_OPTIONS: VisionModeOption[] = [
+  { id: 'color', label: 'Normal Vision', description: 'Original deck colors' },
+  { id: 'protanopia', label: 'Protanopia', description: 'Red-blind simulation' },
+  { id: 'deuteranopia', label: 'Deuteranopia', description: 'Green-blind simulation' },
+  { id: 'tritanopia', label: 'Tritanopia', description: 'Blue-blind simulation' },
+  { id: 'achromatopsia', label: 'Achromatopsia', description: 'Total colorblindness' },
+  { id: 'grayscale', label: 'Grayscale', description: 'Print contrast check' },
+  { id: 'bw', label: 'Pure B&W', description: 'High-contrast mono' },
+];
+
 export function getColorModeFilterCss(mode: ColorDisplayMode): string | undefined {
   if (mode === 'grayscale') return 'grayscale(100%)';
   if (mode === 'bw') return 'grayscale(100%) contrast(210%) brightness(108%)';
+  if (mode === 'protanopia') return 'url(#alpha-vision-protanopia)';
+  if (mode === 'deuteranopia') return 'url(#alpha-vision-deuteranopia)';
+  if (mode === 'tritanopia') return 'url(#alpha-vision-tritanopia)';
+  if (mode === 'achromatopsia') return 'grayscale(100%) contrast(112%)';
   return undefined;
 }
 

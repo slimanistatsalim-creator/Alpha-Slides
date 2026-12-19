@@ -25,19 +25,24 @@ import {
   CanvaMagicSlidePayload,
 } from '../core/canvaAiBuilder';
 import {
+  CANVA_BG_GRADIENTS,
   CANVA_COLOR_PALETTES,
   CANVA_FONT_COMBOS,
   CANVA_SLIDE_TEMPLATES,
   CANVA_STICKERS,
   CANVA_STOCK_PHOTOS,
+  CanvaBgGradient,
   CanvaColorPalette,
   CanvaSlideTemplate,
   CanvaSticker,
   FONT_FAMILY_GROUPS,
   FontComboSpec,
+  MAGIC_RESIZE_PRESETS,
+  MagicResizePreset,
   SHAPE_CATALOG_ITEMS,
 } from '../core/canvaCatalog';
 import { SLIDE_LAYOUTS } from '../core/layouts';
+import { buildShapeSvgInner } from '../core/shapeGeometry';
 import {
   BrandKit,
   ImageFrameShape,
@@ -73,6 +78,9 @@ interface CanvaStudioDrawerProps {
   onInsertFontSample: (fontFamily: string) => void;
   onInsertPhoto: (src: string, alt: string) => void;
   onSetBackgroundPhoto: (src: string) => void;
+  onOpenDiagramStudio?: () => void;
+  onApplyBgGradient?: (gradient: CanvaBgGradient) => void;
+  onMagicResize?: (preset: MagicResizePreset) => void;
   onClose: () => void;
 }
 
@@ -160,11 +168,15 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
   onInsertFontSample,
   onInsertPhoto,
   onSetBackgroundPhoto,
+  onOpenDiagramStudio,
+  onApplyBgGradient,
+  onMagicResize,
   onClose,
 }) => {
   const [tab, setTab] = useState<CanvaDrawerTab>('ai');
   const [query, setQuery] = useState('');
   const [templateCat, setTemplateCat] = useState<string>('All');
+  const [stickerCat, setStickerCat] = useState<string>('All');
   const [photoCat, setPhotoCat] = useState<string>('All');
 
   // Canva AI Magic Design State
@@ -211,16 +223,24 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
     );
   }, [query]);
 
+  const stickerCategories = useMemo(
+    () => ['All', ...Array.from(new Set(CANVA_STICKERS.map((s) => s.category)))],
+    []
+  );
+
   const filteredStickers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return CANVA_STICKERS;
-    return CANVA_STICKERS.filter(
-      (s) =>
+    return CANVA_STICKERS.filter((s) => {
+      const catOk = stickerCat === 'All' || s.category === stickerCat;
+      if (!catOk) return false;
+      if (!q) return true;
+      return (
         s.title.toLowerCase().includes(q) ||
         s.category.toLowerCase().includes(q) ||
         s.tags.some((t) => t.toLowerCase().includes(q))
-    );
-  }, [query]);
+      );
+    });
+  }, [query, stickerCat]);
 
   const filteredPhotos = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -812,6 +832,54 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
               </div>
             </div>
 
+            {onApplyBgGradient && (
+              <div className="space-y-2 pt-2">
+                <div className="font-medium text-[#1f1f1f] dark:text-slate-200">
+                  Background Gradients ({CANVA_BG_GRADIENTS.length})
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {CANVA_BG_GRADIENTS.map((grad) => (
+                    <button
+                      key={grad.id}
+                      onClick={() => onApplyBgGradient(grad)}
+                      className="rounded-[14px] h-11 px-2.5 text-[11px] font-medium border border-black/10 flex items-end pb-1.5 transition-transform hover:scale-[1.02]"
+                      style={{ backgroundImage: grad.css, color: grad.suggestedTextColor }}
+                    >
+                      <span className="truncate">{grad.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {onMagicResize && (
+              <div className="space-y-2 pt-2">
+                <div className="font-medium text-[#1f1f1f] dark:text-slate-200">
+                  Magic Resize ({MAGIC_RESIZE_PRESETS.length})
+                </div>
+                <div className="space-y-1.5">
+                  {MAGIC_RESIZE_PRESETS.map((preset) => {
+                    const active =
+                      dimensions.width === preset.width && dimensions.height === preset.height;
+                    return (
+                      <button
+                        key={preset.id}
+                        onClick={() => onMagicResize(preset)}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-[14px] text-left transition-colors ${
+                          active
+                            ? 'bg-[#e8f0fe] text-[#0b57d0] dark:bg-sky-900/50 dark:text-sky-300 font-medium'
+                            : 'bg-white dark:bg-slate-900 elevation-card hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[#1f1f1f] dark:text-slate-200'
+                        }`}
+                      >
+                        <span className="text-[11px] truncate">{preset.label}</span>
+                        <span className="text-[10px] text-[#737373] shrink-0">{preset.category}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2 pt-2">
               <div className="font-medium text-[#1f1f1f] dark:text-slate-200">
                 Magic Slide Layouts ({SLIDE_LAYOUTS.length})
@@ -877,27 +945,78 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
               </div>
             </div>
 
+            {onOpenDiagramStudio && (
+              <button
+                onClick={onOpenDiagramStudio}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[18px] bg-[#0b57d0] hover:bg-[#0842a0] text-white text-xs font-medium transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <LayoutGrid className="w-4 h-4" />
+                  Open Diagram Studio (14)
+                </span>
+                <span className="text-[10px] opacity-85">EN / AR</span>
+              </button>
+            )}
+
             <div className="space-y-2 pt-2">
               <div className="font-medium text-[#1f1f1f] dark:text-slate-200">
                 Vector Shapes ({filteredShapes.length})
               </div>
               <div className="grid grid-cols-3 gap-1.5">
-                {filteredShapes.map((shp) => (
-                  <button
-                    key={shp.kind}
-                    onClick={() => onAddShape(shp.kind)}
-                    className="px-2 py-2 rounded-[16px] bg-white dark:bg-slate-900 elevation-card hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[10px] font-medium text-[#1f1f1f] dark:text-slate-200 text-center truncate transition-colors"
-                    title={`${shp.category}: ${shp.label}`}
-                  >
-                    {shp.label}
-                  </button>
-                ))}
+                {filteredShapes.map((shp) => {
+                  const previewSvg = buildShapeSvgInner({
+                    id: 'pv',
+                    type: 'shape',
+                    shapeKind: shp.kind,
+                    x: 0,
+                    y: 0,
+                    width: 40,
+                    height: 30,
+                    rotation: 0,
+                    opacity: 1,
+                    zIndex: 1,
+                    fill: '#0B57D0',
+                    stroke: '#0B57D0',
+                    strokeWidth: 1,
+                    cornerRadius: 6,
+                  });
+                  return (
+                    <button
+                      key={shp.kind}
+                      onClick={() => onAddShape(shp.kind)}
+                      className="px-1.5 py-2 rounded-[14px] bg-white dark:bg-slate-900 elevation-card hover:bg-[#f2f0f0] dark:hover:bg-slate-800 flex flex-col items-center gap-1 text-[10px] font-medium text-[#1f1f1f] dark:text-slate-200 transition-colors"
+                      title={`${shp.category}: ${shp.label}`}
+                    >
+                      <svg
+                        viewBox="0 0 40 30"
+                        className="w-8 h-6 shrink-0"
+                        dangerouslySetInnerHTML={{ __html: previewSvg }}
+                      />
+                      <span className="truncate max-w-full">{shp.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <div className="space-y-2 pt-2">
               <div className="font-medium text-[#1f1f1f] dark:text-slate-200">
-                Stickers &amp; Vector Accents ({filteredStickers.length})
+                Mockups, Diagrams &amp; Stickers ({filteredStickers.length})
+              </div>
+              <div className="flex items-center gap-1 overflow-x-auto pb-1">
+                {stickerCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setStickerCat(cat)}
+                    className={`px-2.5 h-6 rounded-full text-[10px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      stickerCat === cat
+                        ? 'bg-[#0b57d0] text-white'
+                        : 'bg-[#f2f0f0] dark:bg-slate-800 text-[#444746] dark:text-slate-300'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {filteredStickers.map((stk) => (

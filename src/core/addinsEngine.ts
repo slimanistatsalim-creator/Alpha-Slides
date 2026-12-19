@@ -41,11 +41,36 @@ export type AddinId =
   | 'story_arc_studio'
   | 'bilingual_deck_mirror'
   | 'data_storyteller'
-  | 'workshop_gamifier';
+  | 'workshop_gamifier'
+  | 'pl_statement_pack'
+  | 'unit_economics_calc'
+  | 'budget_variance_grid'
+  | 'sales_pipeline_funnel'
+  | 'customer_persona_card'
+  | 'campaign_roi_matrix'
+  | 'org_raci_matrix'
+  | 'hiring_scorecard_pack'
+  | 'sop_checklist_flow'
+  | 'clinical_soap_summary'
+  | 'patient_pathway_flow'
+  | 'risk_compliance_matrix'
+  | 'contract_summary_card'
+  | 'system_arch_diagram'
+  | 'sprint_retro_board'
+  | 'rubric_grading_grid'
+  | 'esg_impact_dashboard'
+  | 'arabic_exec_brief';
 
 export type AddinCategory =
   | 'All'
   | 'Slide & Deck Generators'
+  | 'Finance & Accounting'
+  | 'Marketing & Sales'
+  | 'HR & Operations'
+  | 'Engineering & IT'
+  | 'Healthcare & Medical'
+  | 'Legal & Compliance'
+  | 'Education & Training'
   | 'Broadcast & Live Show'
   | 'Productivity & Roadmaps'
   | 'Audience Engagement'
@@ -469,7 +494,243 @@ export const ADDIN_CATALOG: AddinDefinition[] = [
     highlights: ['3 Facilitation Slides', '10:00 Sprint Timer', 'Debrief Poll'],
     accentColor: '#F59E0B',
   },
+  {
+    id: 'pl_statement_pack',
+    name: 'P&L Financial Snapshot',
+    shortLabel: 'P&L Snapshot',
+    editionBadge: 'FINANCE',
+    publisher: 'CFO Desk Suite',
+    rating: '4.9',
+    category: 'Finance & Accounting',
+    description:
+      'Insert an executive Profit & Loss statement with Revenue, COGS, Gross Profit, OpEx, EBITDA, and YoY margin KPI cards.',
+    highlights: ['Full P&L Table', '3 Margin KPI Cards', 'Boardroom Ready'],
+    accentColor: '#0F766E',
+  },
+  {
+    id: 'unit_economics_calc',
+    name: 'SaaS Unit Economics & Runway',
+    shortLabel: 'Unit Economics',
+    editionBadge: 'SAAS CFO',
+    publisher: 'CFO Desk Suite',
+    rating: '4.9',
+    category: 'Finance & Accounting',
+    description:
+      'Track LTV:CAC ratio, payback months, net dollar retention, cash runway, and a grouped MRR vs net burn comparison chart.',
+    highlights: ['LTV:CAC & NDR', 'Runway Scorecard', 'MRR vs Burn Chart'],
+    accentColor: '#059669',
+  },
+  {
+    id: 'budget_variance_grid',
+    name: 'Budget vs Actual Variance',
+    shortLabel: 'Budget Audit',
+    editionBadge: 'FP&A',
+    publisher: 'FinOps Studio',
+    rating: '4.8',
+    category: 'Finance & Accounting',
+    description:
+      'Side-by-side departmental budget variance table paired with a clustered column chart highlighting favorable vs overrun spend.',
+    highlights: ['Variance Table', 'Department Chart', 'Favorable Flags'],
+    accentColor: '#1E3A8A',
+  },
+  {
+    id: 'sales_pipeline_funnel',
+    name: 'Sales Pipeline & Forecast',
+    shortLabel: 'Sales Funnel',
+    editionBadge: 'CRM',
+    publisher: 'RevenueOps Kit',
+    rating: '4.9',
+    category: 'Marketing & Sales',
+    description:
+      'Visualize B2B deal flow from MQL through Closed Won alongside a quota attainment, win rate, ACV, and cycle-length forecast table.',
+    highlights: ['5-Stage Funnel', 'Quota & ACV Table', 'Pipeline Coverage'],
+    accentColor: '#2563EB',
+  },
+  {
+    id: 'customer_persona_card',
+    name: 'Buyer Persona & ICP Card',
+    shortLabel: 'Buyer Persona',
+    editionBadge: 'MARKETING',
+    publisher: 'GrowthDeck Lab',
+    rating: '4.8',
+    category: 'Marketing & Sales',
+    description:
+      'Build a structured Ideal Customer Profile card with vector avatar, demographics, goals, pain points, triggers, and acquisition channels.',
+    highlights: ['Avatar Profile Card', '4-Quadrant ICP', 'Buying Triggers'],
+    accentColor: '#7C3AED',
+  },
+  {
+    id: 'campaign_roi_matrix',
+    name: 'Multi-Channel Campaign ROI',
+    shortLabel: 'Campaign ROI',
+    editionBadge: 'GROWTH',
+    publisher: 'GrowthDeck Lab',
+    rating: '4.8',
+    category: 'Marketing & Sales',
+    description:
+      'Compare Paid Search, Social, Email, Events, and Content attribution with a spend-vs-revenue chart and ROAS/CPA scorecard.',
+    highlights: ['Spend vs Revenue', 'ROAS & CPA Table', 'Lead Volume'],
+    accentColor: '#DB2777',
+  },
+  {
+    id: 'org_raci_matrix',
+    name: 'RACI Accountability Matrix',
+    shortLabel: 'RACI Matrix',
+    editionBadge: 'OPS · HR',
+    publisher: 'PeopleOps Studio',
+    rating: '4.9',
+    category: 'HR & Operations',
+    description:
+      'Clarify team ownership across critical deliverables using a clean Responsible, Accountable, Consulted, and Informed governance table.',
+    highlights: ['Role Assignments', 'Executive Sign-Off', 'Clean Legend'],
+    accentColor: '#334155',
+  },
+  {
+    id: 'hiring_scorecard_pack',
+    name: 'Talent & Hiring Scorecard',
+    shortLabel: 'Hiring Card',
+    editionBadge: 'HR',
+    publisher: 'PeopleOps Studio',
+    rating: '4.8',
+    category: 'HR & Operations',
+    description:
+      'Standardize candidate debriefs with a weighted competency rubric paired with an editable 30-60-90 day onboarding ramp plan.',
+    highlights: ['Weighted Rubric', '30-60-90 Plan', 'Calibration Ready'],
+    accentColor: '#6D28D9',
+  },
+  {
+    id: 'sop_checklist_flow',
+    name: 'SOP & Incident Playbook',
+    shortLabel: 'SOP Playbook',
+    editionBadge: 'OPS',
+    publisher: 'OpsRunbook Pro',
+    rating: '4.8',
+    category: 'HR & Operations',
+    description:
+      'Map 5-step standard operating procedures from Detection through Postmortem with explicit SLA windows and escalation paths.',
+    highlights: ['5-Step Runbook', 'SLA Targets', 'Escalation Strip'],
+    accentColor: '#EA580C',
+  },
+  {
+    id: 'clinical_soap_summary',
+    name: 'Clinical Case & SOAP Card',
+    shortLabel: 'Clinical SOAP',
+    editionBadge: 'MEDICAL',
+    publisher: 'MedDeck Clinical',
+    rating: '4.9',
+    category: 'Healthcare & Medical',
+    description:
+      'Structured medical briefing slide combining a live vitals strip with Subjective, Objective, Assessment, and Plan cards for clinical rounds.',
+    highlights: ['Vitals Strip', 'SOAP 4-Quadrant', 'Rounds Ready'],
+    accentColor: '#0284C7',
+  },
+  {
+    id: 'patient_pathway_flow',
+    name: 'Patient Care Pathway',
+    shortLabel: 'Care Pathway',
+    editionBadge: 'HEALTH',
+    publisher: 'MedDeck Clinical',
+    rating: '4.8',
+    category: 'Healthcare & Medical',
+    description:
+      'Present a 5-stage clinical care journey from Intake to Discharge with turnaround SLAs and quality outcome benchmarks.',
+    highlights: ['5-Stage Journey', 'Target SLAs', 'Outcome Metrics'],
+    accentColor: '#0F766E',
+  },
+  {
+    id: 'risk_compliance_matrix',
+    name: 'Risk & Compliance Register',
+    shortLabel: 'Risk Register',
+    editionBadge: 'LEGAL',
+    publisher: 'CounselKit GRC',
+    rating: '4.9',
+    category: 'Legal & Compliance',
+    description:
+      'Board-ready enterprise risk register mapping domains, ratings, GDPR/ISO/SOC2 regulations, mitigation controls, owners, and status.',
+    highlights: ['GDPR / ISO / SOC2', 'Control Owners', 'Audit Status'],
+    accentColor: '#991B1B',
+  },
+  {
+    id: 'contract_summary_card',
+    name: 'Executive Contract Brief',
+    shortLabel: 'Contract Brief',
+    editionBadge: 'COUNSEL',
+    publisher: 'CounselKit GRC',
+    rating: '4.8',
+    category: 'Legal & Compliance',
+    description:
+      'Summarize complex MSAs and vendor contracts on one slide: parties, value, renewal window, liability cap, data residency, and clauses.',
+    highlights: ['6 Key Term Cards', 'Liability & SLA', 'Sign-Off Box'],
+    accentColor: '#475569',
+  },
+  {
+    id: 'system_arch_diagram',
+    name: 'Cloud System Architecture',
+    shortLabel: 'System Arch',
+    editionBadge: 'DEVOPS',
+    publisher: 'ArchDeck Systems',
+    rating: '4.9',
+    category: 'Engineering & IT',
+    description:
+      'Insert a crisp 3-tier microservices diagram covering Edge/CDN, API Gateway & Workers, Data/Cache/Observability, and target SLO metrics.',
+    highlights: ['3-Tier Blueprint', 'Connector Arrows', 'SLO Targets'],
+    accentColor: '#4F46E5',
+  },
+  {
+    id: 'sprint_retro_board',
+    name: 'Agile Sprint Retrospective',
+    shortLabel: 'Sprint Retro',
+    editionBadge: 'AGILE',
+    publisher: 'ArchDeck Systems',
+    rating: '4.8',
+    category: 'Engineering & IT',
+    description:
+      'Run crisp engineering retrospectives with a 3-column board covering Went Well, Needs Improvement, and owned Action Items.',
+    highlights: ['3-Column Board', 'Velocity Header', 'Action Owners'],
+    accentColor: '#059669',
+  },
+  {
+    id: 'rubric_grading_grid',
+    name: 'Assessment Rubric & Matrix',
+    shortLabel: 'Edu Rubric',
+    editionBadge: 'EDU',
+    publisher: 'ScholarDeck Research',
+    rating: '4.9',
+    category: 'Education & Training',
+    description:
+      'Drop an editable 4-level academic grading rubric covering Clarity, Evidence, Visual Design, and Delivery for courses and defenses.',
+    highlights: ['4-Level Scale', '4 Core Criteria', 'Classroom Ready'],
+    accentColor: '#0369A1',
+  },
+  {
+    id: 'esg_impact_dashboard',
+    name: 'ESG & Sustainability Report',
+    shortLabel: 'ESG Report',
+    editionBadge: 'IMPACT',
+    publisher: 'Governance Kit',
+    rating: '4.8',
+    category: 'Governance & Branding',
+    description:
+      'Present Environmental, Social, and Governance scorecard pillars paired with a Scope 1 & 2 carbon reduction trajectory chart.',
+    highlights: ['E · S · G Pillars', 'Carbon Trend Chart', 'Net-Zero 2030'],
+    accentColor: '#059669',
+  },
+  {
+    id: 'arabic_exec_brief',
+    name: 'Arabic Executive Brief (RTL)',
+    shortLabel: 'ملخص عربي',
+    editionBadge: 'AR RTL',
+    publisher: 'Polyglot Slides',
+    rating: '4.9',
+    category: 'Localization',
+    description:
+      'Ready-to-present right-to-left Arabic executive briefing slide with Cairo & Tajawal typography, 3 KPI highlight cards, and action bullets.',
+    highlights: ['Native Arabic RTL', '3 KPI Cards', 'Cairo & Tajawal'],
+    accentColor: '#059669',
+  },
 ];
+
+export * from './proAddinsBuilders';
 
 function makeText(
   x: number,

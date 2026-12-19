@@ -22,6 +22,7 @@ import { safeParseJsonResponse } from '../apiClient';
 import { buildCanvaAiSlide, buildThemeFromCanvaPalette, CanvaMagicSlidePayload } from '../canvaAiBuilder';
 import {
   ALL_FONT_FAMILIES,
+  CANVA_BG_GRADIENTS,
   CANVA_COLOR_PALETTES,
   CANVA_FONT_COMBOS,
   CANVA_SLIDE_TEMPLATES,
@@ -67,7 +68,37 @@ import {
   replaceColorAcrossDeck,
   unifyFontsAcrossDeck,
 } from '../styleSyncEngine';
-import { renderSlideToSvg } from '../exportEngine';
+import { buildInteractiveHtmlDeck, renderSlideToSvg } from '../exportEngine';
+import {
+  buildInfographicElements,
+  INFOGRAPHIC_CATALOG,
+  INFOGRAPHIC_PALETTES,
+} from '../infographicEngine';
+import {
+  EQUATION_CATEGORIES,
+  EQUATION_PRESETS,
+} from '../mathRenderer';
+import {
+  buildMindMapElements,
+  getMindMapStats,
+  MINDMAP_PALETTES,
+  MINDMAP_SAMPLE_SOURCES,
+  MINDMAP_TEMPLATES,
+  parseExternalSourceToMindMap,
+} from '../mindMapEngine';
+import {
+  buildCourseSlides,
+  COURSE_FIELDS,
+  COURSE_LEVELS,
+  detectSourceKind,
+  exportCourseSyllabusMarkdown,
+  extractYouTubeId,
+  getCourseStats,
+  parseCourseFromRawText,
+  STARTER_COURSE_TEMPLATES,
+} from '../courseEngine';
+import { computeMultiArrangePatches } from '../tidyEngine';
+import { VISION_SIMULATION_OPTIONS } from '../viewEngine';
 import {
   applyTextCase,
   clearTextFormattingPatch,
@@ -130,6 +161,24 @@ import {
   buildStoryArcSlides,
   buildThinkCellBridgeElements,
   buildWorkshopGamifierSlides,
+  buildPnLStatementElements,
+  buildUnitEconomicsElements,
+  buildBudgetVarianceElements,
+  buildSalesPipelineElements,
+  buildCustomerPersonaElements,
+  buildCampaignRoiElements,
+  buildRaciMatrixElements,
+  buildHiringScorecardElements,
+  buildSopChecklistElements,
+  buildClinicalSoapElements,
+  buildPatientPathwayElements,
+  buildRiskComplianceElements,
+  buildContractSummaryElements,
+  buildSystemArchElements,
+  buildSprintRetroElements,
+  buildRubricGridElements,
+  buildEsgImpactElements,
+  buildArabicExecutiveBriefElements,
   DEFAULT_INSTALLED_ADDINS,
   DEFAULT_SHOWMASTER_CONFIG,
 } from '../addinsEngine';
@@ -393,10 +442,10 @@ describe('PowerPoint Layouts, SmartArt, Find/Replace, & SVG Footer Rendering', (
 describe('Canva Design Studio, Magic Resize, Filters, & Effects', () => {
   it('provides expanded stock photos, vector stickers, font combos, templates, shapes, and palettes', () => {
     expect(CANVA_STOCK_PHOTOS.length).toBe(14);
-    expect(CANVA_STICKERS.length).toBe(20);
+    expect(CANVA_STICKERS.length).toBe(36);
     expect(CANVA_FONT_COMBOS.length).toBe(12);
-    expect(CANVA_COLOR_PALETTES.length).toBe(14);
-    expect(CANVA_SLIDE_TEMPLATES.length).toBe(10);
+    expect(CANVA_COLOR_PALETTES.length).toBe(18);
+    expect(CANVA_SLIDE_TEMPLATES.length).toBe(18);
     expect(SHAPE_CATALOG_ITEMS.length).toBe(24);
     expect(ALL_FONT_FAMILIES.length).toBe(20);
 
@@ -1047,9 +1096,9 @@ describe('Canva Design Studio, Magic Resize, Filters, & Effects', () => {
     const pollEls = buildLivePollElements('Live Poll?', pres.theme, pres.dimensions, 1);
     expect(pollEls.some((e) => e.type === 'chart')).toBe(true);
 
-    // Slide & Deck Generators + famous PowerPoint add-ins (28 total in catalog)
-    expect(ADDIN_CATALOG.length).toBe(28);
-    for (const famousId of ['think_cell', 'mentimeter', 'slido', 'office_timeline', 'lucidchart', 'pexels', 'noun_project', 'pixton', 'breaktime_timer', 'qr4office', 'phet_stem', 'emoji_keyboard', 'slidesai_outline', 'gamma_deck_builder', 'pitch_deck_studio', 'academic_thesis_pack', 'story_arc_studio', 'bilingual_deck_mirror', 'data_storyteller', 'workshop_gamifier']) {
+    // Slide & Deck Generators + famous PowerPoint add-ins + cross-discipline packs (46 total)
+    expect(ADDIN_CATALOG.length).toBe(46);
+    for (const famousId of ['think_cell', 'mentimeter', 'slido', 'office_timeline', 'lucidchart', 'pexels', 'noun_project', 'pixton', 'breaktime_timer', 'qr4office', 'phet_stem', 'emoji_keyboard', 'slidesai_outline', 'gamma_deck_builder', 'pitch_deck_studio', 'academic_thesis_pack', 'story_arc_studio', 'bilingual_deck_mirror', 'data_storyteller', 'workshop_gamifier', 'pl_statement_pack', 'unit_economics_calc', 'budget_variance_grid', 'sales_pipeline_funnel', 'customer_persona_card', 'campaign_roi_matrix', 'org_raci_matrix', 'hiring_scorecard_pack', 'sop_checklist_flow', 'clinical_soap_summary', 'patient_pathway_flow', 'risk_compliance_matrix', 'contract_summary_card', 'system_arch_diagram', 'sprint_retro_board', 'rubric_grading_grid', 'esg_impact_dashboard', 'arabic_exec_brief']) {
       expect(ADDIN_CATALOG.some((a) => a.id === famousId)).toBe(true);
     }
 
@@ -1202,4 +1251,267 @@ describe('Canva Design Studio, Magic Resize, Filters, & Effects', () => {
     expect(md).toContain(`# ${unified.title}`);
     expect(md).toContain('## Slide 1:');
   });
+
+  it('exports standalone interactive HTML5 web decks, builds all 6 EN/AR infographics, tidies multi-selection, and maps vision simulation filters', () => {
+    const pres = createInitialPresentation();
+    const withScriptTag = {
+      ...pres,
+      slides: pres.slides.map((s, idx) =>
+        idx === 0 ? { ...s, notes: 'Presenter cue </script> safe' } : s
+      ),
+    };
+    const html = buildInteractiveHtmlDeck(withScriptTag, withScriptTag.slides, {
+      includeNotes: true,
+    });
+    expect(html).toContain('<!DOCTYPE html>');
+    expect(html).toContain('gridBtn');
+    expect(html).toContain('notesBtn');
+    expect(html).toContain('<\\/script>');
+    expect(html).toContain('<svg');
+
+    // All 6 infographic templates render cleanly in both English LTR and Arabic RTL
+    INFOGRAPHIC_CATALOG.forEach((spec) => {
+      const enEls = buildInfographicElements(spec.id, {
+        canvasWidth: pres.dimensions.width,
+        canvasHeight: pres.dimensions.height,
+        heading: spec.defaultHeadingEn,
+        items: spec.itemsEn,
+        palette: INFOGRAPHIC_PALETTES[0],
+        isRtl: false,
+      });
+      expect(enEls.length).toBeGreaterThanOrEqual(4);
+
+      const arEls = buildInfographicElements(spec.id, {
+        canvasWidth: pres.dimensions.width,
+        canvasHeight: pres.dimensions.height,
+        heading: spec.defaultHeadingAr,
+        items: spec.itemsAr,
+        palette: INFOGRAPHIC_PALETTES[1],
+        isRtl: true,
+      });
+      expect(
+        arEls.some((el) => el.type === 'text' && el.textDirection === 'rtl')
+      ).toBe(true);
+      const svg = renderSlideToSvg(
+        { ...pres.slides[0], elements: arEls, inkStrokes: [] },
+        pres
+      );
+      expect(svg).toContain('<svg');
+    });
+
+    // Multi-object align, distribute, and tidy grid
+    const sample = pres.slides[0].elements.slice(0, 3).map((el, i) => ({
+      ...el,
+      locked: false,
+      x: i === 0 ? 40 : i === 1 ? 180 : 600,
+      y: i * 40,
+      width: 120,
+      height: 60,
+    }));
+    const leftPatches = computeMultiArrangePatches(sample, 'left', 960, 540);
+    expect(leftPatches.every((p) => p.patch.x === 40)).toBe(true);
+
+    const distPatches = computeMultiArrangePatches(sample, 'distribute_h', 960, 540);
+    expect(distPatches.length).toBe(3);
+    expect(distPatches[1].patch.x).toBe(320);
+
+    const gridPatches = computeMultiArrangePatches(sample, 'tidy_grid', 960, 540);
+    expect(gridPatches.length).toBe(3);
+    expect(gridPatches.every((p) => (p.patch.width ?? 0) > 100)).toBe(true);
+
+    // Locked element exclusion
+    const lockedSet = sample.map((e, i) => (i === 0 ? { ...e, locked: true } : e));
+    const unlockedPatches = computeMultiArrangePatches(lockedSet, 'left', 960, 540);
+    expect(unlockedPatches.length).toBe(2);
+
+    // Vision simulation filters
+    expect(VISION_SIMULATION_OPTIONS.length).toBe(7);
+    expect(getColorModeFilterCss('protanopia')).toBe('url(#alpha-vision-protanopia)');
+    expect(getColorModeFilterCss('deuteranopia')).toBe('url(#alpha-vision-deuteranopia)');
+    expect(getColorModeFilterCss('tritanopia')).toBe('url(#alpha-vision-tritanopia)');
+    expect(getColorModeFilterCss('achromatopsia')).toContain('grayscale');
+    expect(getColorModeFilterCss('color')).toBeUndefined();
+
+    // Expanded Diagram Studio + Canva Studio libraries
+    expect(INFOGRAPHIC_CATALOG.length).toBe(22);
+    expect(INFOGRAPHIC_PALETTES.length).toBe(6);
+    expect(CANVA_STICKERS.length).toBeGreaterThanOrEqual(30);
+    expect(CANVA_STICKERS.some((s) => s.category === 'Mockup')).toBe(true);
+    expect(CANVA_STICKERS.some((s) => s.category === 'Diagram')).toBe(true);
+    expect(CANVA_BG_GRADIENTS.length).toBe(8);
+    expect(CANVA_SLIDE_TEMPLATES.some((t) => t.id === 'canva-agenda-toc')).toBe(true);
+    expect(CANVA_SLIDE_TEMPLATES.some((t) => t.id === 'canva-arabic-kpi')).toBe(true);
+    expect(CANVA_SLIDE_TEMPLATES.some((t) => t.id === 'canva-pricing-grid')).toBe(true);
+    expect(CANVA_COLOR_PALETTES.length).toBeGreaterThanOrEqual(18);
+  });
+
+  it('builds valid editable elements for all 18 cross-discipline add-ins', () => {
+    const pres = createInitialPresentation();
+    const t = pres.theme;
+    const d = pres.dimensions;
+
+    const pnl = buildPnLStatementElements(t, d, 1);
+    expect(pnl.some((e) => e.type === 'table')).toBe(true);
+
+    const ue = buildUnitEconomicsElements(t, d, 1);
+    expect(ue.some((e) => e.type === 'chart')).toBe(true);
+
+    const budget = buildBudgetVarianceElements(t, d, 1);
+    expect(budget.some((e) => e.type === 'table')).toBe(true);
+    expect(budget.some((e) => e.type === 'chart')).toBe(true);
+
+    const sales = buildSalesPipelineElements(t, d, 1);
+    expect(sales.some((e) => e.type === 'table')).toBe(true);
+
+    const persona = buildCustomerPersonaElements(t, d, 1);
+    expect(persona.some((e) => e.type === 'image' && e.src.startsWith('data:image/svg+xml'))).toBe(true);
+
+    const campaign = buildCampaignRoiElements(t, d, 1);
+    expect(campaign.some((e) => e.type === 'chart')).toBe(true);
+    expect(campaign.some((e) => e.type === 'table')).toBe(true);
+
+    expect(buildRaciMatrixElements(t, d, 1).some((e) => e.type === 'table')).toBe(true);
+    expect(buildHiringScorecardElements(t, d, 1).some((e) => e.type === 'table')).toBe(true);
+    expect(buildSopChecklistElements(t, d, 1).length).toBeGreaterThan(10);
+    expect(buildClinicalSoapElements(t, d, 1).length).toBeGreaterThan(10);
+    expect(buildPatientPathwayElements(t, d, 1).filter((e) => e.type === 'shape' && e.shapeKind === 'arrow_right').length).toBe(4);
+    expect(buildRiskComplianceElements(t, d, 1).some((e) => e.type === 'table')).toBe(true);
+    expect(buildContractSummaryElements(t, d, 1).length).toBeGreaterThan(10);
+    expect(buildSystemArchElements(t, d, 1).filter((e) => e.type === 'shape' && e.shapeKind === 'arrow_right').length).toBe(2);
+    expect(buildSprintRetroElements(t, d, 1).length).toBeGreaterThan(8);
+    expect(buildRubricGridElements(t, d, 1).some((e) => e.type === 'table')).toBe(true);
+    expect(buildEsgImpactElements(t, d, 1).some((e) => e.type === 'chart')).toBe(true);
+
+    const ar = buildArabicExecutiveBriefElements(t, d, 1);
+    expect(ar.some((e) => e.type === 'text' && e.textDirection === 'rtl')).toBe(true);
+  });
+
+  it('supports 45 categorized equations, 8 new diagrams, and Mind Map external import/templates/layouts', () => {
+    expect(EQUATION_PRESETS.length).toBe(45);
+    expect(EQUATION_CATEGORIES.length).toBe(9);
+    const nonAllCats = EQUATION_CATEGORIES.filter((c) => c !== 'All');
+    expect(nonAllCats.length).toBe(8);
+    nonAllCats.forEach((cat) => {
+      expect(EQUATION_PRESETS.some((eq) => eq.category === cat)).toBe(true);
+    });
+    expect(formatLatexToUnicode('\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}')).toContain('√');
+
+    // New 8 diagrams exist and generate valid editable elements
+    const newKinds = [
+      'fishbone_ishikawa',
+      'value_chain',
+      'customer_journey',
+      'pdca_cycle',
+      'pros_cons_balance',
+      'milestone_gantt',
+      'architecture_layers',
+      'stakeholder_map',
+    ] as const;
+    newKinds.forEach((kind) => {
+      const spec = INFOGRAPHIC_CATALOG.find((s) => s.id === kind);
+      expect(spec).toBeDefined();
+      const els = buildInfographicElements(kind, {
+        canvasWidth: 960,
+        canvasHeight: 540,
+        heading: spec!.defaultHeadingEn,
+        items: spec!.itemsEn,
+        palette: INFOGRAPHIC_PALETTES[0],
+        isRtl: false,
+      });
+      expect(els.length).toBeGreaterThanOrEqual(6);
+    });
+
+    // Mind Map templates & palettes
+    expect(MINDMAP_TEMPLATES.length).toBe(6);
+    expect(MINDMAP_PALETTES.length).toBe(5);
+
+    // Deterministic parsers: Markdown, CSV paths, JSON
+    const mdRoot = parseExternalSourceToMindMap(MINDMAP_SAMPLE_SOURCES.markdown);
+    const mdStats = getMindMapStats(mdRoot);
+    expect(mdStats.branches).toBeGreaterThanOrEqual(3);
+    expect(mdStats.totalNodes).toBeGreaterThanOrEqual(10);
+
+    const csvRoot = parseExternalSourceToMindMap(MINDMAP_SAMPLE_SOURCES.csv);
+    expect(getMindMapStats(csvRoot).branches).toBeGreaterThanOrEqual(2);
+
+    const arRoot = parseExternalSourceToMindMap(MINDMAP_SAMPLE_SOURCES.arabic);
+    expect(getMindMapStats(arRoot).branches).toBeGreaterThanOrEqual(2);
+
+    const jsonRoot = parseExternalSourceToMindMap(
+      JSON.stringify({ label: 'Root', children: [{ label: 'Alpha', children: [{ label: 'Leaf' }] }, { label: 'Beta' }] })
+    );
+    expect(jsonRoot.label).toBe('Root');
+    expect(jsonRoot.children.length).toBe(2);
+
+    // All 4 layouts + Arabic RTL detection
+    const arTemplate = MINDMAP_TEMPLATES.find((tpl) => tpl.layout === 'horizontal_rtl');
+    expect(arTemplate).toBeDefined();
+    (['radial', 'horizontal_ltr', 'horizontal_rtl', 'vertical'] as const).forEach((layout) => {
+      const els = buildMindMapElements({
+        root: arTemplate!.root,
+        canvasWidth: 960,
+        canvasHeight: 540,
+        layout,
+        paletteId: MINDMAP_PALETTES[0].id,
+        baseZ: 1,
+      });
+      expect(els.length).toBeGreaterThanOrEqual(6);
+      expect(els.some((e) => e.type === 'text' && e.textDirection === 'rtl')).toBe(true);
+    });
+  });
+
+  it('builds complete courses across 4 academic levels, 14 fields, sources, and exports syllabus Markdown', () => {
+    expect(COURSE_LEVELS.map((l) => l.id)).toEqual(['elementary', 'middle', 'high', 'university']);
+    expect(COURSE_FIELDS.length).toBe(14);
+    expect(STARTER_COURSE_TEMPLATES.length).toBe(4);
+
+    // Source kind & YouTube extraction
+    expect(extractYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(extractYouTubeId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(detectSourceKind('https://youtu.be/dQw4w9WgXcQ')).toBe('youtube');
+    expect(detectSourceKind('https://example.edu/lecture.mp4')).toBe('video');
+    expect(detectSourceKind('https://example.edu/article')).toBe('website');
+    expect(detectSourceKind('notes.pdf')).toBe('file');
+
+    // All 4 starter templates build valid multi-slide presentations
+    STARTER_COURSE_TEMPLATES.forEach((tpl) => {
+      const { slides, theme } = buildCourseSlides(tpl);
+      expect(theme.id).toBe(tpl.themeId);
+      expect(slides.length).toBeGreaterThanOrEqual(8);
+      expect(slides.some((s) => s.elements.some((e) => e.type === 'table'))).toBe(true);
+      expect(slides.some((s) => s.elements.some((e) => e.type === 'chart'))).toBe(true);
+      if (tpl.isRtl) {
+        expect(slides.some((s) => s.elements.some((e) => e.type === 'text' && e.textDirection === 'rtl'))).toBe(true);
+      }
+      const md = exportCourseSyllabusMarkdown(tpl);
+      expect(md).toContain(tpl.title);
+    });
+
+    // Deterministic multi-source raw parser
+    const parsed = parseCourseFromRawText(
+      `# الوحدة الأولى: الأساسيات\n- تعريف المنهج العلمي وأهميته.\n- أدوات جمع البيانات الحديثة.\n# الوحدة الثانية: التحليل\n- تفسير النتائج الإحصائية بدقة.\n- إعداد التقارير والرسوم البيانية.`,
+      {
+        title: 'مقرر مهارات البحث العلمي',
+        level: 'university',
+        field: 'mathematics',
+        language: 'ar',
+        sources: [
+          {
+            id: 's1',
+            kind: 'youtube',
+            title: 'Research Methods Lecture',
+            location: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            embedUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+            content: 'Intro lecture notes',
+            status: 'ready',
+          },
+        ],
+      }
+    );
+    expect(parsed.isRtl).toBe(true);
+    expect(getCourseStats(parsed).modules).toBe(2);
+    const built = buildCourseSlides(parsed);
+    expect(built.slides.some((s) => s.elements.some((e) => e.type === 'media'))).toBe(true);
+  });
 });
+

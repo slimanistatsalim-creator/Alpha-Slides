@@ -1,19 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalDistributeCenter,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
   ArrowDown,
   ArrowUp,
   Copy,
   Film,
   Image as ImageIcon,
   ImageOff,
+  LayoutGrid,
   Link2,
   Lock,
   Music,
   PanelRight,
+  Rows3,
   SlidersHorizontal,
   Trash2,
   Unlock,
 } from 'lucide-react';
+import {
+  computeMultiArrangePatches,
+  ElementPatchEntry,
+  MultiAlignAction,
+} from '../core/tidyEngine';
 import {
   computeSlideAnimationSchedule,
   getAnimationCategory,
@@ -74,6 +89,7 @@ interface SlideCanvasProps {
   onApplyFormatPainter?: (targetId: string) => void;
   onApplyAnimationPainter?: (targetId: string) => void;
   onUpdateElement: (id: string, patch: Partial<SlideElement>, commitHistory?: boolean) => void;
+  onBatchUpdateElements?: (entries: ElementPatchEntry[]) => void;
   onOpenChartEditor: (id: string) => void;
   onDuplicateSelected?: () => void;
   onDeleteSelected?: () => void;
@@ -370,6 +386,7 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
   onApplyFormatPainter,
   onApplyAnimationPainter,
   onUpdateElement,
+  onBatchUpdateElements,
   onOpenChartEditor,
   onDuplicateSelected,
   onDeleteSelected,
@@ -1217,6 +1234,14 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                       </div>
                       {el.mediaKind === 'audio' ? (
                         <audio controls src={el.src} className="w-full h-8" onPointerDown={(e) => e.stopPropagation()} />
+                      ) : /^https:\/\/(www\.youtube\.com\/embed\/|player\.vimeo\.com\/video\/)/.test(el.src) ? (
+                        <iframe
+                          src={el.src}
+                          title={el.title}
+                          className="w-full flex-1 min-h-0 rounded bg-black border-0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
                       ) : (
                         <video
                           controls
@@ -1539,6 +1564,121 @@ export const SlideCanvas: React.FC<SlideCanvasProps> = ({
                     onClick={onDeleteSelected}
                     className="p-1.5 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 transition-colors"
                     title="Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+
+          {selectedIds.length >= 2 && onBatchUpdateElements && (() => {
+            const selectedEls = slide.elements.filter((el) => selectedIds.includes(el.id));
+            if (selectedEls.length < 2) return null;
+            const runArrange = (action: MultiAlignAction) => {
+              const patches = computeMultiArrangePatches(selectedEls, action, width, height);
+              if (patches.length > 0) onBatchUpdateElements(patches);
+            };
+            const canDistribute = selectedEls.filter((e) => !e.locked).length >= 3;
+            return (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                className="absolute -top-12 left-1/2 -translate-x-1/2 z-[76] flex items-center gap-0.5 px-2 h-9 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg text-slate-700 dark:text-slate-200 whitespace-nowrap"
+              >
+                <span className="text-[11px] font-medium text-[#0b57d0] dark:text-sky-400 px-1.5 tabular-nums">
+                  {selectedEls.length} selected
+                </span>
+                <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                <button
+                  onClick={() => runArrange('left')}
+                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title="Align Left"
+                >
+                  <AlignStartVertical className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => runArrange('center_h')}
+                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title="Align Center Horizontally"
+                >
+                  <AlignCenterVertical className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => runArrange('right')}
+                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title="Align Right"
+                >
+                  <AlignEndVertical className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => runArrange('top')}
+                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title="Align Top"
+                >
+                  <AlignStartHorizontal className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => runArrange('center_v')}
+                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title="Align Middle Vertically"
+                >
+                  <AlignCenterHorizontal className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => runArrange('bottom')}
+                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  title="Align Bottom"
+                >
+                  <AlignEndHorizontal className="w-3.5 h-3.5" />
+                </button>
+                {canDistribute && (
+                  <>
+                    <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                    <button
+                      onClick={() => runArrange('distribute_h')}
+                      className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                      title="Distribute Horizontally"
+                    >
+                      <AlignHorizontalDistributeCenter className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => runArrange('distribute_v')}
+                      className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                      title="Distribute Vertically"
+                    >
+                      <AlignVerticalDistributeCenter className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+                <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
+                <button
+                  onClick={() => runArrange('tidy_row')}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-medium"
+                  title="Tidy into Balanced Row"
+                >
+                  <Rows3 className="w-3.5 h-3.5" /> Row
+                </button>
+                <button
+                  onClick={() => runArrange('tidy_grid')}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#e8f0fe] hover:bg-[#d2e3fc] text-[#0b57d0] dark:bg-sky-900/50 dark:text-sky-300 text-[11px] font-medium"
+                  title="Auto-Tidy into Grid"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" /> Tidy Grid
+                </button>
+                {onDuplicateSelected && (
+                  <button
+                    onClick={onDuplicateSelected}
+                    className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                    title="Duplicate Selected"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {onDeleteSelected && (
+                  <button
+                    onClick={onDeleteSelected}
+                    className="p-1.5 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600"
+                    title="Delete Selected"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

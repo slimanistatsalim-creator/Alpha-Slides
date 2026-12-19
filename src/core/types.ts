@@ -442,7 +442,14 @@ export type WorkspaceViewMode =
   | 'handout_master'
   | 'notes_master';
 
-export type ColorDisplayMode = 'color' | 'grayscale' | 'bw';
+export type ColorDisplayMode =
+  | 'color'
+  | 'grayscale'
+  | 'bw'
+  | 'protanopia'
+  | 'deuteranopia'
+  | 'tritanopia'
+  | 'achromatopsia';
 
 export type ViewDirectionMode = 'ltr' | 'rtl';
 

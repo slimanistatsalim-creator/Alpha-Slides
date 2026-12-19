@@ -3,6 +3,7 @@ import express, { Request, Response } from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import aiRouter from './server/ai.ts';
+import coursesRouter from './server/courses.ts';
 import {
   deleteProject,
   getDb,
@@ -117,6 +118,7 @@ async function startServer() {
   });
 
   app.use('/api/ai', aiRouter);
+  app.use('/api/courses', coursesRouter);
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });

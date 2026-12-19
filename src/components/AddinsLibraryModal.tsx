@@ -2,35 +2,48 @@ import React, { useMemo, useState } from 'react';
 import {
   Atom,
   BarChart3,
+  BookOpen,
   CalendarRange,
   Camera,
   Check,
   Clapperboard,
+  ClipboardCheck,
   Clock,
   Coffee,
+  Cpu,
+  DollarSign,
   FileSpreadsheet,
+  FileText,
+  Filter,
   FolderKanban,
   Globe,
   GraduationCap,
+  HeartPulse,
   HelpCircle,
+  Kanban,
   Languages,
   LayoutGrid,
+  Leaf,
   MessageCircle,
   Play,
   Plus,
   Presentation,
   QrCode,
   Rocket,
+  Scale,
   Search,
   Shapes,
+  ShieldAlert,
   ShieldCheck,
   Sigma,
   Smile,
   Sparkles,
   Star,
+  Stethoscope,
   Timer,
   Trash2,
   TrendingUp,
+  UserCheck,
   Users,
   Wand2,
   Workflow,
@@ -54,6 +67,13 @@ interface AddinsLibraryModalProps {
 const CATEGORIES: AddinCategory[] = [
   'All',
   'Slide & Deck Generators',
+  'Finance & Accounting',
+  'Marketing & Sales',
+  'HR & Operations',
+  'Engineering & IT',
+  'Healthcare & Medical',
+  'Legal & Compliance',
+  'Education & Training',
   'Broadcast & Live Show',
   'Productivity & Roadmaps',
   'Audience Engagement',
@@ -123,6 +143,42 @@ function AddinIcon({ id, color }: { id: AddinId; color: string }) {
         return <FileSpreadsheet className={cls} />;
       case 'workshop_gamifier':
         return <Users className={cls} />;
+      case 'pl_statement_pack':
+        return <DollarSign className={cls} />;
+      case 'unit_economics_calc':
+        return <TrendingUp className={cls} />;
+      case 'budget_variance_grid':
+        return <FileSpreadsheet className={cls} />;
+      case 'sales_pipeline_funnel':
+        return <Filter className={cls} />;
+      case 'customer_persona_card':
+        return <UserCheck className={cls} />;
+      case 'campaign_roi_matrix':
+        return <BarChart3 className={cls} />;
+      case 'org_raci_matrix':
+        return <LayoutGrid className={cls} />;
+      case 'hiring_scorecard_pack':
+        return <Users className={cls} />;
+      case 'sop_checklist_flow':
+        return <ClipboardCheck className={cls} />;
+      case 'clinical_soap_summary':
+        return <Stethoscope className={cls} />;
+      case 'patient_pathway_flow':
+        return <HeartPulse className={cls} />;
+      case 'risk_compliance_matrix':
+        return <ShieldAlert className={cls} />;
+      case 'contract_summary_card':
+        return <Scale className={cls} />;
+      case 'system_arch_diagram':
+        return <Cpu className={cls} />;
+      case 'sprint_retro_board':
+        return <Kanban className={cls} />;
+      case 'rubric_grading_grid':
+        return <BookOpen className={cls} />;
+      case 'esg_impact_dashboard':
+        return <Leaf className={cls} />;
+      case 'arabic_exec_brief':
+        return <FileText className={cls} />;
     }
   };
   return (
@@ -148,6 +204,14 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
 
   const installedSet = useMemo(() => new Set(installedIds), [installedIds]);
   const showmasterInstalled = installedSet.has('showmaster_pro');
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: ADDIN_CATALOG.length };
+    for (const item of ADDIN_CATALOG) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -285,8 +349,8 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
               <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
                 Office &amp; Studio Add-ins Library
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Extend Alpha Slides with Slidemaster, slide generators, roadmaps, live polls, QR cards, and STEM modules
+              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                {ADDIN_CATALOG.length} add-ins · Finance, Sales, HR, Ops, Engineering, Healthcare, Legal, Education &amp; Arabic RTL
               </p>
             </div>
           </div>
@@ -319,24 +383,28 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search add-ins (e.g., Slidemaster, Topic-to-Deck, Coffee Break, Project Plan, QR, Poll)..."
+              placeholder="Search 46 add-ins (e.g., P&L, Sales Funnel, RACI, SOAP, Risk Register, System Arch, Rubric, ESG, عربي)..."
               className="w-full h-9 pl-10 pr-4 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-xs outline-none focus:ring-2 focus:ring-[#0b57d0]"
             />
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`px-3 h-7 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
-                  category === cat
-                    ? 'bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950'
-                    : 'bg-[#f2f0f0] dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#e5e2e2]'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {CATEGORIES.map((cat) => {
+              const count = categoryCounts[cat] ?? 0;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setCategory(cat)}
+                  className={`px-3 h-7 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
+                    category === cat
+                      ? 'bg-slate-900 text-white dark:bg-sky-400 dark:text-slate-950'
+                      : 'bg-[#f2f0f0] dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#e5e2e2] dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <span>{cat}</span>
+                  <span className="opacity-70 tabular-nums text-[10px]">{count}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

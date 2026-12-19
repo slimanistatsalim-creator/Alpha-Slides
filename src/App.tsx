@@ -23,10 +23,14 @@ import { AnimationPane } from './components/AnimationPane';
 import { CanvaStudioDrawer } from './components/CanvaStudioDrawer';
 import { ChartDataEditorModal } from './components/ChartRenderer';
 import { CommandPaletteModal, PaletteCommand } from './components/CommandPaletteModal';
+import { CourseStudioModal } from './components/CourseStudioModal';
 import { DeckAuditModal } from './components/DeckAuditModal';
 import { DeckInsightsModal } from './components/DeckInsightsModal';
+import { EquationLibraryModal } from './components/EquationLibraryModal';
 import { HelpModal, HelpSection } from './components/HelpModal';
+import { InfographicStudioModal } from './components/InfographicStudioModal';
 import { LayerStackDrawer } from './components/LayerStackDrawer';
+import { MindMapStudioModal } from './components/MindMapStudioModal';
 import { SmartRemixModal } from './components/SmartRemixModal';
 import { StoryboardModal } from './components/StoryboardModal';
 import { StyleSyncModal } from './components/StyleSyncModal';
@@ -110,6 +114,24 @@ import {
   buildThinkCellBridgeElements,
   buildWatermarkBadgeElement,
   buildWorkshopGamifierSlides,
+  buildPnLStatementElements,
+  buildUnitEconomicsElements,
+  buildBudgetVarianceElements,
+  buildSalesPipelineElements,
+  buildCustomerPersonaElements,
+  buildCampaignRoiElements,
+  buildRaciMatrixElements,
+  buildHiringScorecardElements,
+  buildSopChecklistElements,
+  buildClinicalSoapElements,
+  buildPatientPathwayElements,
+  buildRiskComplianceElements,
+  buildContractSummaryElements,
+  buildSystemArchElements,
+  buildSprintRetroElements,
+  buildRubricGridElements,
+  buildEsgImpactElements,
+  buildArabicExecutiveBriefElements,
   CustomDeckGeneratorOptions,
   DEFAULT_INSTALLED_ADDINS,
   DEFAULT_SHOWMASTER_CONFIG,
@@ -128,11 +150,13 @@ import {
 } from './core/drawEngine';
 import {
   downloadBinaryFile,
+  exportPresentationAsHtml,
   exportPresentationAsPdf,
   exportSlideAsImage,
   exportSlideAsSvg,
   renderSlideToSvg,
 } from './core/exportEngine';
+import { ElementPatchEntry } from './core/tidyEngine';
 import {
   applyColorSchemeToPresentation,
   applyEffectStyleToPresentation,
@@ -271,6 +295,10 @@ export default function App() {
   const [showDeckInsights, setShowDeckInsights] = useState<boolean>(false);
   const [showStyleSync, setShowStyleSync] = useState<boolean>(false);
   const [showStoryboard, setShowStoryboard] = useState<boolean>(false);
+  const [showInfographicStudio, setShowInfographicStudio] = useState<boolean>(false);
+  const [showMindMapStudio, setShowMindMapStudio] = useState<boolean>(false);
+  const [showEquationLibrary, setShowEquationLibrary] = useState<boolean>(false);
+  const [showCourseStudio, setShowCourseStudio] = useState<boolean>(false);
   const [helpModalSection, setHelpModalSection] = useState<HelpSection | null>(null);
   const [installedAddinIds, setInstalledAddinIds] = useState<AddinId[]>(() => {
     try {
@@ -1401,30 +1429,43 @@ export default function App() {
   };
 
   const handleInsertDateStamp = () => {
-    const today = new Date().toLocaleDateString();
+    const today = new Date().toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+    const bgHex = (activeSlide.backgroundColor || presentation.theme.background || '#FFFFFF').replace('#', '');
+    let isDarkBg = false;
+    if (/^[0-9a-fA-F]{6}$/.test(bgHex)) {
+      const r = parseInt(bgHex.slice(0, 2), 16);
+      const g = parseInt(bgHex.slice(2, 4), 16);
+      const b = parseInt(bgHex.slice(4, 6), 16);
+      isDarkBg = (0.299 * r + 0.587 * g + 0.114 * b) < 135;
+    }
     addElementToSlide({
       id: nextId('date'),
       type: 'text',
       x: 44,
-      y: presentation.dimensions.height - 64,
+      y: presentation.dimensions.height - 62,
       width: 200,
       height: 36,
       rotation: 0,
-      opacity: 0.9,
+      opacity: 1,
       zIndex: activeSlide.elements.length + 1,
       text: today,
       fontFamily: presentation.theme.bodyFont,
-      fontSize: 13,
-      fontWeight: '500',
+      fontSize: 15,
+      fontWeight: '600',
       italic: false,
       underline: false,
-      color: presentation.theme.secondaryText,
-      backgroundColor: 'transparent',
-      align: 'left',
+      color: isDarkBg ? '#F8FAFC' : '#0F172A',
+      backgroundColor: isDarkBg ? 'rgba(15,23,42,0.55)' : 'rgba(241,245,249,0.9)',
+      align: 'center',
       listStyle: 'none',
       lineHeight: 1.2,
+      borderRadius: 999,
     });
-    notify('Inserted Date stamp on slide.');
+    notify(`Inserted Date stamp (${today}) on slide.`);
   };
 
   const handleToggleSlideNumberFooter = () => {
@@ -1668,21 +1709,38 @@ export default function App() {
   };
 
   const handleInsertMediaUrl = (url: string, mediaKind: 'audio' | 'video', title?: string) => {
+    let normalized = url.trim();
+    if (!normalized) return;
+    if (!/^https?:\/\//i.test(normalized) && !normalized.startsWith('data:') && !normalized.startsWith('blob:')) {
+      normalized = `https://${normalized}`;
+    }
+    let resolvedTitle = title || (mediaKind === 'audio' ? 'Online Audio' : 'Online Video');
+    if (mediaKind === 'video') {
+      const ytMatch = normalized.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/);
+      const vimeoMatch = normalized.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+      if (ytMatch) {
+        normalized = `https://www.youtube.com/embed/${ytMatch[1]}`;
+        resolvedTitle = 'YouTube Video';
+      } else if (vimeoMatch) {
+        normalized = `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+        resolvedTitle = 'Vimeo Video';
+      }
+    }
     addElementToSlide({
       id: nextId('med'),
       type: 'media',
       mediaKind,
       x: 200,
       y: 140,
-      width: 400,
-      height: mediaKind === 'audio' ? 96 : 230,
+      width: 420,
+      height: mediaKind === 'audio' ? 96 : 240,
       rotation: 0,
       opacity: 1,
       zIndex: activeSlide.elements.length + 1,
-      src: url,
-      title: title || (mediaKind === 'audio' ? 'Online Audio' : 'Online Video'),
+      src: normalized,
+      title: resolvedTitle,
     });
-    notify(`Embedded online ${mediaKind}.`);
+    notify(`Embedded ${resolvedTitle} on slide.`);
   };
 
   const stopActiveRecorder = useCallback(() => {
@@ -1855,23 +1913,32 @@ export default function App() {
   };
 
   const handleUploadMedia = (file: File, mediaKind: 'audio' | 'video') => {
-    const reader = new FileReader();
-    reader.onload = () => {
+    const insertWithSrc = (src: string) => {
       addElementToSlide({
         id: nextId('med'),
         type: 'media',
         mediaKind,
         x: 200,
         y: 150,
-        width: 360,
-        height: mediaKind === 'audio' ? 96 : 220,
+        width: mediaKind === 'audio' ? 380 : 420,
+        height: mediaKind === 'audio' ? 96 : 240,
         rotation: 0,
         opacity: 1,
         zIndex: activeSlide.elements.length + 1,
-        src: String(reader.result ?? ''),
+        src,
         title: file.name,
       });
+      notify(`Inserted ${mediaKind} "${file.name}".`);
     };
+
+    if (file.size > 6 * 1024 * 1024) {
+      insertWithSrc(URL.createObjectURL(file));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => insertWithSrc(String(reader.result ?? ''));
+    reader.onerror = () => insertWithSrc(URL.createObjectURL(file));
     reader.readAsDataURL(file);
   };
 
@@ -2819,6 +2886,97 @@ export default function App() {
         notify(`Workshop & Icebreaker Pack generated ${slides.length} facilitation slides.`);
         return;
       }
+      case 'pl_statement_pack':
+        return insertMany(
+          buildPnLStatementElements(presentation.theme, presentation.dimensions, baseZ),
+          'P&L Financial Snapshot inserted statement table & KPI cards.'
+        );
+      case 'unit_economics_calc':
+        return insertMany(
+          buildUnitEconomicsElements(presentation.theme, presentation.dimensions, baseZ),
+          'SaaS Unit Economics inserted scorecard & MRR vs Burn chart.'
+        );
+      case 'budget_variance_grid':
+        return insertMany(
+          buildBudgetVarianceElements(presentation.theme, presentation.dimensions, baseZ),
+          'Budget vs Actual Variance inserted audit table & chart.'
+        );
+      case 'sales_pipeline_funnel':
+        return insertMany(
+          buildSalesPipelineElements(presentation.theme, presentation.dimensions, baseZ),
+          'Sales Pipeline & Forecast inserted 5-stage funnel & CRM table.'
+        );
+      case 'customer_persona_card':
+        return insertMany(
+          buildCustomerPersonaElements(presentation.theme, presentation.dimensions, baseZ),
+          'Buyer Persona & ICP Card inserted profile & 4 quadrants.'
+        );
+      case 'campaign_roi_matrix':
+        return insertMany(
+          buildCampaignRoiElements(presentation.theme, presentation.dimensions, baseZ),
+          'Multi-Channel Campaign ROI inserted attribution chart & ROAS table.'
+        );
+      case 'org_raci_matrix':
+        return insertMany(
+          buildRaciMatrixElements(presentation.theme, presentation.dimensions, baseZ),
+          'RACI Accountability Matrix inserted governance table.'
+        );
+      case 'hiring_scorecard_pack':
+        return insertMany(
+          buildHiringScorecardElements(presentation.theme, presentation.dimensions, baseZ),
+          'Talent & Hiring Scorecard inserted rubric & 30-60-90 plan.'
+        );
+      case 'sop_checklist_flow':
+        return insertMany(
+          buildSopChecklistElements(presentation.theme, presentation.dimensions, baseZ),
+          'SOP & Incident Playbook inserted 5-step runbook.'
+        );
+      case 'clinical_soap_summary':
+        return insertMany(
+          buildClinicalSoapElements(presentation.theme, presentation.dimensions, baseZ),
+          'Clinical Case & SOAP Card inserted vitals & SOAP grid.'
+        );
+      case 'patient_pathway_flow':
+        return insertMany(
+          buildPatientPathwayElements(presentation.theme, presentation.dimensions, baseZ),
+          'Patient Care Pathway inserted 5-stage clinical flow.'
+        );
+      case 'risk_compliance_matrix':
+        return insertMany(
+          buildRiskComplianceElements(presentation.theme, presentation.dimensions, baseZ),
+          'Risk & Compliance Register inserted GDPR/ISO/SOC2 matrix.'
+        );
+      case 'contract_summary_card':
+        return insertMany(
+          buildContractSummaryElements(presentation.theme, presentation.dimensions, baseZ),
+          'Executive Contract Brief inserted key MSA terms & clauses.'
+        );
+      case 'system_arch_diagram':
+        return insertMany(
+          buildSystemArchElements(presentation.theme, presentation.dimensions, baseZ),
+          'Cloud System Architecture inserted 3-tier blueprint.'
+        );
+      case 'sprint_retro_board':
+        return insertMany(
+          buildSprintRetroElements(presentation.theme, presentation.dimensions, baseZ),
+          'Agile Sprint Retrospective inserted 3-column Scrum board.'
+        );
+      case 'rubric_grading_grid':
+        return insertMany(
+          buildRubricGridElements(presentation.theme, presentation.dimensions, baseZ),
+          'Assessment Rubric & Matrix inserted 4-level grading grid.'
+        );
+      case 'esg_impact_dashboard':
+        return insertMany(
+          buildEsgImpactElements(presentation.theme, presentation.dimensions, baseZ),
+          'ESG & Sustainability Report inserted scorecard & emissions chart.'
+        );
+      case 'arabic_exec_brief':
+        setViewDirection('rtl');
+        return insertMany(
+          buildArabicExecutiveBriefElements(presentation.theme, presentation.dimensions, baseZ),
+          'Arabic Executive Brief (RTL) inserted KPI cards & recommendations.'
+        );
     }
   };
 
@@ -2992,6 +3150,73 @@ export default function App() {
         run: () => setShowStoryboard(true),
       },
       {
+        id: 'act_infographic_studio',
+        label: 'Infographic & Executive Diagram Studio (22 Diagrams)',
+        subtitle: 'Insert editable KPI rows, fishbones, value chains, roadmaps, funnels & matrices (EN/AR)',
+        category: 'Action',
+        keywords: 'infographic diagram kpi funnel matrix roadmap bento chart fishbone gantt pdca',
+        run: () => setShowInfographicStudio(true),
+      },
+      {
+        id: 'act_mindmap_studio',
+        label: 'Mind Map Studio (Import / Templates / Build)',
+        subtitle: 'Convert Markdown, outlines, CSV, JSON or OPML into editable mind maps (EN/AR)',
+        category: 'Action',
+        keywords: 'mind map mindmap outline import markdown json opml arabic rtl',
+        run: () => setShowMindMapStudio(true),
+      },
+      {
+        id: 'act_equation_library',
+        label: 'Equations & Scientific Formulas Library (45)',
+        subtitle: 'Search formulas across 8 fields or enter custom LaTeX with live preview',
+        category: 'Action',
+        keywords: 'equation math latex formula physics chemistry biology statistics finance',
+        run: () => setShowEquationLibrary(true),
+      },
+      {
+        id: 'act_course_studio',
+        label: 'Full Course & Curriculum Studio (Elementary → University)',
+        subtitle: 'Build complete courses from AI, files, videos, YouTube, websites or from scratch',
+        category: 'Action',
+        keywords: 'course curriculum syllabus university school elementary middle high youtube pdf ai quiz',
+        run: () => setShowCourseStudio(true),
+      },
+      {
+        id: 'act_export_html',
+        label: 'Export Interactive Web Deck (.html)',
+        subtitle: 'Zero-dependency standalone HTML5 presentation with notes & overview grid',
+        category: 'Action',
+        keywords: 'html web deck export offline share interactive',
+        run: () => {
+          const safeName = (presentation.title || 'presentation').replace(/[^a-zA-Z0-9_-]+/g, '_');
+          exportPresentationAsHtml(presentation, presentation.slides, `${safeName}.html`, {
+            includeNotes: true,
+          });
+          notify(`Exported interactive web deck (${presentation.slides.length} slides).`);
+        },
+      },
+      {
+        id: 'act_vision_protanopia',
+        label: 'Preview Protanopia (Red-Blind Vision)',
+        category: 'Action',
+        keywords: 'colorblind accessibility vision protanopia simulate',
+        run: () => setColorDisplayMode('protanopia'),
+      },
+      {
+        id: 'act_vision_deuteranopia',
+        label: 'Preview Deuteranopia (Green-Blind Vision)',
+        category: 'Action',
+        keywords: 'colorblind accessibility vision deuteranopia simulate',
+        run: () => setColorDisplayMode('deuteranopia'),
+      },
+      {
+        id: 'act_vision_normal',
+        label: 'Reset Vision Filter to Normal Color',
+        category: 'Action',
+        keywords: 'color normal reset vision accessibility',
+        run: () => setColorDisplayMode('color'),
+      },
+      {
         id: 'act_deck_insights',
         label: 'Deck Pacing Analytics & Snapshots',
         subtitle: 'Speaking pace WPM timer, word budget & version snapshot time machine',
@@ -3144,6 +3369,29 @@ export default function App() {
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#faf9f9] dark:bg-slate-950 text-[#1f1f1f] dark:text-slate-100">
+      {/* Shared SVG Color-Matrix Filters for Accessibility Vision Simulation */}
+      <svg className="sr-only" aria-hidden="true" width="0" height="0">
+        <defs>
+          <filter id="alpha-vision-protanopia">
+            <feColorMatrix
+              type="matrix"
+              values="0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0"
+            />
+          </filter>
+          <filter id="alpha-vision-deuteranopia">
+            <feColorMatrix
+              type="matrix"
+              values="0.625 0.375 0 0 0  0.700 0.300 0 0 0  0 0.300 0.700 0 0  0 0 0 1 0"
+            />
+          </filter>
+          <filter id="alpha-vision-tritanopia">
+            <feColorMatrix
+              type="matrix"
+              values="0.950 0.050 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0"
+            />
+          </filter>
+        </defs>
+      </svg>
       <TopMenuAndRibbon
         presentation={presentation}
         activeSlide={activeSlide}
@@ -3193,6 +3441,21 @@ export default function App() {
           setActiveSlideId(fresh.slides[0].id);
           setSelectedIds([]);
         }}
+        onNewBlankCanvas={() => {
+          const fresh = createInitialPresentation();
+          fresh.id = nextId('pres');
+          fresh.title = 'Untitled Canvas';
+          const blankSlide = buildSlideFromLayout('blank', fresh.theme, fresh.dimensions, 1);
+          blankSlide.title = 'Canvas 1';
+          blankSlide.backgroundColor = '#FFFFFF';
+          blankSlide.backgroundGradient = undefined;
+          blankSlide.elements = [];
+          fresh.slides = [blankSlide];
+          setPresentation(fresh);
+          setActiveSlideId(blankSlide.id);
+          setSelectedIds([]);
+          notify('Created a new blank canvas.');
+        }}
         onOpenProjectsModal={() => setShowProjectsModal(true)}
         onOpenTemplatesModal={() => setShowTemplatesModal(true)}
         onOpenExportModal={() => setShowExportModal(true)}
@@ -3209,6 +3472,17 @@ export default function App() {
         onOpenDeckInsights={() => setShowDeckInsights(true)}
         onOpenStyleSync={() => setShowStyleSync(true)}
         onOpenStoryboard={() => setShowStoryboard(true)}
+        onOpenInfographicStudio={() => setShowInfographicStudio(true)}
+        onOpenMindMapStudio={() => setShowMindMapStudio(true)}
+        onOpenEquationLibrary={() => setShowEquationLibrary(true)}
+        onOpenCourseStudio={() => setShowCourseStudio(true)}
+        onExportHtmlDeck={() => {
+          const safeName = (presentation.title || 'presentation').replace(/[^a-zA-Z0-9_-]+/g, '_');
+          exportPresentationAsHtml(presentation, presentation.slides, `${safeName}.html`, {
+            includeNotes: true,
+          });
+          notify(`Exported interactive web deck (${presentation.slides.length} slides).`);
+        }}
         onToggleRibbon={() => setRibbonCollapsed((v) => !v)}
         onToggleGrid={() => setShowGrid((g) => !g)}
         onToggleRulers={() => setShowRulers((r) => !r)}
@@ -3754,6 +4028,33 @@ export default function App() {
                   onInsertFontSample={handleInsertFontSample}
                   onInsertPhoto={handleInsertStockPhoto}
                   onSetBackgroundPhoto={handleSetBackgroundPhoto}
+                  onOpenDiagramStudio={() => setShowInfographicStudio(true)}
+                  onApplyBgGradient={(grad) => {
+                    commitPresentation((prev) => ({
+                      ...prev,
+                      slides: prev.slides.map((s) =>
+                        s.id === activeSlide.id
+                          ? { ...s, backgroundGradient: grad.css, backgroundImageUrl: undefined }
+                          : s
+                      ),
+                    }));
+                    notify(`Applied "${grad.label}" gradient background.`);
+                  }}
+                  onMagicResize={(preset) => {
+                    commitPresentation((prev) => {
+                      const nextDims = {
+                        aspectRatio: preset.aspectRatio,
+                        width: preset.width,
+                        height: preset.height,
+                      };
+                      return {
+                        ...prev,
+                        dimensions: nextDims,
+                        slides: scaleElementsForResize(prev.slides, prev.dimensions, nextDims),
+                      };
+                    });
+                    notify(`Resized deck to ${preset.label}.`);
+                  }}
                   onClose={() => setShowCanvaDrawer(false)}
                 />
                 <ResizeHandle
@@ -3768,6 +4069,19 @@ export default function App() {
             )}
 
             <div ref={mainStageContainerRef} className="flex-1 flex flex-col min-w-0 min-h-0">
+              {colorDisplayMode !== 'color' && (
+                <div className="flex items-center justify-between gap-3 px-4 py-1.5 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-900/70 text-xs text-amber-900 dark:text-amber-200 shrink-0">
+                  <span>
+                    Vision preview active: <strong className="capitalize">{colorDisplayMode}</strong> (slide colors are unchanged)
+                  </span>
+                  <button
+                    onClick={() => setColorDisplayMode('color')}
+                    className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-[11px] font-medium hover:bg-amber-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Return to Normal
+                  </button>
+                </div>
+              )}
               <SlideCanvas
                 slide={activeSlide}
                 slideIndex={activeSlideIndex}
@@ -3799,6 +4113,23 @@ export default function App() {
                 onApplyFormatPainter={handleApplyFormatPainter}
                 onApplyAnimationPainter={handleApplyAnimationPainter}
                 onUpdateElement={updateElement}
+                onBatchUpdateElements={(entries: ElementPatchEntry[]) => {
+                  const patchMap = new Map(entries.map((e) => [e.id, e.patch]));
+                  commitPresentation((prev) => ({
+                    ...prev,
+                    slides: prev.slides.map((s) =>
+                      s.id !== activeSlide.id
+                        ? s
+                        : {
+                            ...s,
+                            elements: s.elements.map((el) => {
+                              const p = patchMap.get(el.id);
+                              return p ? ({ ...el, ...p } as SlideElement) : el;
+                            }),
+                          }
+                    ),
+                  }));
+                }}
                 onOpenChartEditor={setEditingChartId}
                 onDuplicateSelected={handleDuplicateSelected}
                 onDeleteSelected={handleDeleteSelected}
@@ -4421,6 +4752,13 @@ export default function App() {
             notify(`Exported current slide as ${format.toUpperCase()}.`);
           }}
           onExportPptx={handleExportPptx}
+          onExportHtml={(includeNotes) => {
+            const safeName = (presentation.title || 'presentation').replace(/[^a-zA-Z0-9_-]+/g, '_');
+            exportPresentationAsHtml(presentation, presentation.slides, `${safeName}.html`, {
+              includeNotes,
+            });
+            notify(`Exported interactive web deck (${presentation.slides.length} slides).`);
+          }}
           onClose={() => setShowExportModal(false)}
         />
       )}
@@ -4594,6 +4932,83 @@ export default function App() {
           onDeleteSlide={handleDeleteSlide}
           onReorderSlide={handleReorderSlides}
           onClose={() => setShowStoryboard(false)}
+        />
+      )}
+
+      {showInfographicStudio && (
+        <InfographicStudioModal
+          presentation={presentation}
+          activeSlide={activeSlide}
+          onInsertElements={(elements) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) =>
+                s.id === activeSlide.id
+                  ? { ...s, elements: [...s.elements, ...elements] }
+                  : s
+              ),
+            }));
+            setSelectedIds(elements.map((e) => e.id));
+            notify(`Inserted infographic (${elements.length} editable elements).`);
+          }}
+          onClose={() => setShowInfographicStudio(false)}
+        />
+      )}
+
+      {showMindMapStudio && (
+        <MindMapStudioModal
+          presentation={presentation}
+          activeSlide={activeSlide}
+          onInsertElements={(elements) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) =>
+                s.id === activeSlide.id
+                  ? { ...s, elements: [...s.elements, ...elements] }
+                  : s
+              ),
+            }));
+            setSelectedIds(elements.map((e) => e.id));
+            notify(`Inserted mind map (${elements.length} editable elements).`);
+          }}
+          onClose={() => setShowMindMapStudio(false)}
+        />
+      )}
+
+      {showEquationLibrary && (
+        <EquationLibraryModal
+          onInsertEquation={(latex) => {
+            handleAddEquation(latex);
+            notify('Inserted equation onto active slide.');
+          }}
+          onClose={() => setShowEquationLibrary(false)}
+        />
+      )}
+
+      {showCourseStudio && (
+        <CourseStudioModal
+          presentation={presentation}
+          onReplaceDeck={(newSlides, newTitle, courseTheme) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              title: newTitle || prev.title,
+              theme: courseTheme,
+              slides: newSlides,
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            setSelectedIds([]);
+            setViewMode('normal');
+            notify(`Built full course "${newTitle}" (${newSlides.length} editable slides).`);
+          }}
+          onAppendSlides={(newSlides) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: [...prev.slides, ...newSlides],
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            notify(`Appended ${newSlides.length} course slides to deck.`);
+          }}
+          onClose={() => setShowCourseStudio(false)}
         />
       )}
 

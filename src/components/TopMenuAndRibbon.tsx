@@ -1,4 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  MiniActionIcon,
+  MiniChartIcon,
+  MiniShapeIcon,
+  MiniSmartArtIcon,
+} from './RibbonPreviewIcons';
 import {
   AlignCenter,
   AlignLeft,
@@ -24,6 +30,7 @@ import {
   Disc,
   Download,
   Eraser,
+  Eye,
   EyeOff,
   FileCode2,
   FilePlus2,
@@ -32,6 +39,8 @@ import {
   Film,
   FlipHorizontal2,
   FolderOpen,
+  Globe,
+  GraduationCap,
   Grid,
   Group,
   Hash,
@@ -83,6 +92,7 @@ import {
   SlidersHorizontal,
   Smile,
   Sparkles,
+  Square,
   Star,
   StickyNote,
   Strikethrough,
@@ -148,12 +158,17 @@ import {
   WordArtStylePreset,
 } from '../core/insertCatalog';
 import { SLIDE_LAYOUTS, SmartArtKind } from '../core/layouts';
-import { EQUATION_PRESETS } from '../core/mathRenderer';
+import { EQUATION_PRESETS, formatLatexToUnicode } from '../core/mathRenderer';
 import { DEFAULT_DRAW_PENS, DrawPenPreset } from '../core/drawEngine';
 import { ADDIN_CATALOG, AddinId, ShowmasterConfig } from '../core/addinsEngine';
 import { mergeSlideshowSettings } from '../core/slideshowEngine';
 import { THEMES } from '../core/templates';
-import { DECK_MACROS, DeckMacroId, ZOOM_PRESETS } from '../core/viewEngine';
+import {
+  DECK_MACROS,
+  DeckMacroId,
+  VISION_SIMULATION_OPTIONS,
+  ZOOM_PRESETS,
+} from '../core/viewEngine';
 import {
   getTransitionPreset,
   normalizeTransitionDirection,
@@ -219,6 +234,7 @@ interface TopMenuAndRibbonProps {
   onRedo: () => void;
   onSaveProject: () => void;
   onNewPresentation: () => void;
+  onNewBlankCanvas: () => void;
   onOpenProjectsModal: () => void;
   onOpenTemplatesModal: () => void;
   onOpenExportModal: () => void;
@@ -235,6 +251,11 @@ interface TopMenuAndRibbonProps {
   onOpenDeckInsights: () => void;
   onOpenStyleSync: () => void;
   onOpenStoryboard: () => void;
+  onOpenInfographicStudio: () => void;
+  onOpenMindMapStudio: () => void;
+  onOpenEquationLibrary: () => void;
+  onOpenCourseStudio: () => void;
+  onExportHtmlDeck: () => void;
   onToggleRibbon: () => void;
   onToggleGrid: () => void;
   onToggleRulers: () => void;
@@ -460,11 +481,70 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
   const [tableHover, setTableHover] = useState<{ r: number; c: number }>({ r: 4, c: 4 });
   const [linkDraftUrl, setLinkDraftUrl] = useState('https://');
   const [mediaUrlDraft, setMediaUrlDraft] = useState('');
+  const [audioUrlDraft, setAudioUrlDraft] = useState('');
+  const headerRef = useRef<HTMLElement | null>(null);
   const [customShowName, setCustomShowName] = useState('Executive Highlights');
   const [customShowSlideIds, setCustomShowSlideIds] = useState<string[]>([]);
   const [newPenTool, setNewPenTool] = useState<'pen' | 'pencil' | 'highlighter' | 'fountain' | 'brush'>('pen');
   const [newPenColor, setNewPenColor] = useState('#7C3AED');
   const [newPenWidth, setNewPenWidth] = useState(4);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const positionOpenPopovers = () => {
+      const root = headerRef.current;
+      if (!root) return;
+      const pops = root.querySelectorAll<HTMLElement>('div.fixed');
+      pops.forEach((pop) => {
+        const parent = pop.parentElement;
+        if (!parent) return;
+        const trigger = parent.querySelector<HTMLElement>('button');
+        const anchorRect = (trigger ?? parent).getBoundingClientRect();
+        const popRect = pop.getBoundingClientRect();
+        const popW = popRect.width || pop.offsetWidth || 240;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const clampedLeft = Math.max(8, Math.min(anchorRect.left, vw - popW - 8));
+        const top = Math.min(anchorRect.bottom + 6, Math.max(8, vh - 120));
+        const maxH = Math.max(160, vh - top - 16);
+        pop.style.position = 'fixed';
+        pop.style.right = 'auto';
+        pop.style.top = `${Math.round(top)}px`;
+        pop.style.left = `${Math.round(clampedLeft)}px`;
+        pop.style.marginTop = '0px';
+        pop.style.maxHeight = `${Math.round(maxH)}px`;
+        if (!pop.style.overflowY) {
+          pop.style.overflowY = 'auto';
+        }
+      });
+    };
+
+    positionOpenPopovers();
+    const rafId = window.requestAnimationFrame(positionOpenPopovers);
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && headerRef.current && !headerRef.current.contains(target)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    const handleScrollOrResize = () => positionOpenPopovers();
+
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+    };
+  }, [openMenu]);
 
   const slideshowSettings = mergeSlideshowSettings(presentation.slideshowSettings);
   const customShows = presentation.customShows ?? [];
@@ -488,7 +568,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
   };
 
   return (
-    <header className="bg-white dark:bg-slate-900 select-none shrink-0 relative z-30">
+    <header ref={headerRef} className="bg-white dark:bg-slate-900 select-none shrink-0 relative z-30">
       {/* Row 1: Brand, Document Title & Global Actions */}
       <div className="flex items-center justify-between gap-3 px-4 py-2">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
@@ -623,6 +703,58 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <button
                   onClick={() => {
                     setOpenMenu(null);
+                    props.onOpenInfographicStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <LayoutGrid className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Infographic &amp; Diagram Studio</div>
+                    <div className="text-[10px] text-slate-500">22 editable diagrams &amp; matrices (EN/AR)</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenMindMapStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Network className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Mind Map Studio</div>
+                    <div className="text-[10px] text-slate-500">From text/files, templates or scratch</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenEquationLibrary();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Sigma className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Equations Library ({EQUATION_PRESETS.length})</div>
+                    <div className="text-[10px] text-slate-500">8 scientific fields &amp; custom LaTeX</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenCourseStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <GraduationCap className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Course &amp; Curriculum Studio</div>
+                    <div className="text-[10px] text-slate-500">Full courses: AI, files, YouTube &amp; web</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
                     props.onOpenDeckAudit();
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
@@ -633,6 +765,52 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                     <div className="text-[10px] text-slate-500">Contrast, RTL &amp; auto-fix audit</div>
                   </div>
                 </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onExportHtmlDeck();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Globe className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium">Export Interactive Web Deck</div>
+                    <div className="text-[10px] text-slate-500">Single-file offline HTML5 deck</div>
+                  </div>
+                </button>
+                <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
+                <div className="px-3 py-1.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Eye className="w-3.5 h-3.5" />
+                      Vision Simulator
+                    </span>
+                    {props.colorDisplayMode !== 'color' && (
+                      <button
+                        onClick={() => props.onChangeColorDisplayMode('color')}
+                        className="text-[10px] text-[#0b57d0] hover:underline"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {VISION_SIMULATION_OPTIONS.slice(0, 4).map((opt) => (
+                      <button
+                        key={opt.id}
+                        onClick={() => props.onChangeColorDisplayMode(opt.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-medium text-left truncate transition-colors ${
+                          props.colorDisplayMode === opt.id
+                            ? 'bg-[#e8f0fe] text-[#0b57d0] dark:bg-sky-900/60 dark:text-sky-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                        title={opt.description}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
                 <button
                   onClick={() => {
@@ -849,6 +1027,16 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                   <div className="fixed mt-1.5 w-64 max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2 z-50 space-y-0.5">
                     <button
                       onClick={() => {
+                        props.onAddSlideWithLayout('blank');
+                        setOpenMenu(null);
+                      }}
+                      className="w-full text-left px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-semibold text-[11px] mb-1 inline-flex items-center gap-1.5"
+                    >
+                      <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>New Blank Slide</span>
+                    </button>
+                    <button
+                      onClick={() => {
                         props.onDuplicateSlide();
                         setOpenMenu(null);
                       }}
@@ -875,6 +1063,24 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                   </div>
                 )}
               </div>
+
+              <button
+                onClick={() => props.onAddSlideWithLayout('blank')}
+                className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-white dark:bg-slate-800 text-[#1f1f1f] dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 elevation-card whitespace-nowrap shrink-0 font-medium transition-colors"
+                title="Add a new blank slide (New Diapo)"
+              >
+                <FilePlus2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Blank Slide</span>
+              </button>
+
+              <button
+                onClick={props.onNewBlankCanvas}
+                className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-white dark:bg-slate-800 text-[#1f1f1f] dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 elevation-card whitespace-nowrap shrink-0 font-medium transition-colors"
+                title="Start a new blank canvas"
+              >
+                <Square className="w-3.5 h-3.5 text-indigo-600" />
+                <span>New Canvas</span>
+              </button>
 
               <div className="relative">
                 <button
@@ -1375,7 +1581,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                   <ChevronDown className="w-3 h-3" />
                 </button>
                 {openMenu === 'home_shapes' && (
-                  <div className="fixed mt-1.5 w-72 max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 grid grid-cols-2 gap-1">
+                  <div className="fixed mt-1.5 w-80 max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 grid grid-cols-2 gap-1 border border-slate-200/80 dark:border-slate-700/80">
                     {SHAPE_CATALOG_ITEMS.map((item) => (
                       <button
                         key={item.kind}
@@ -1383,9 +1589,10 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                           props.onAddShape(item.kind);
                           setOpenMenu(null);
                         }}
-                        className="text-left px-2.5 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[11px] font-medium truncate"
+                        className="inline-flex items-center gap-2 text-left px-2.5 py-1.5 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[11px] font-medium text-[#1f1f1f] dark:text-slate-200 transition-colors"
                       >
-                        {item.label}
+                        <MiniShapeIcon kind={item.kind} />
+                        <span className="truncate">{item.label}</span>
                       </button>
                     ))}
                   </div>
@@ -1896,7 +2103,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'shapes' && (
-                <div className="fixed mt-1.5 w-80 max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 grid grid-cols-2 gap-1">
+                <div className="fixed mt-1.5 w-[340px] max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 grid grid-cols-2 gap-1 border border-slate-200/80 dark:border-slate-700/80">
                   {SHAPE_CATALOG_ITEMS.map((item) => (
                     <button
                       key={item.kind}
@@ -1904,9 +2111,10 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                         props.onAddShape(item.kind);
                         setOpenMenu(null);
                       }}
-                      className="text-left px-3 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[#1f1f1f] dark:text-slate-200 font-medium text-xs truncate"
+                      className="inline-flex items-center gap-2 text-left px-2.5 py-1.5 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[#1f1f1f] dark:text-slate-200 font-medium text-xs transition-colors"
                     >
-                      {item.label}
+                      <MiniShapeIcon kind={item.kind} />
+                      <span className="truncate">{item.label}</span>
                     </button>
                   ))}
                 </div>
@@ -1971,8 +2179,8 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'smartart' && (
-                <div className="fixed mt-1.5 w-60 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2 z-50">
-                  <div className="px-3 py-1 text-[11px] font-medium text-[#737373]">Insert Grouped Diagram</div>
+                <div className="fixed mt-1.5 w-72 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                  <div className="px-2.5 py-1 text-[11px] font-medium text-[#737373] dark:text-slate-400">Insert Grouped Diagram</div>
                   {(
                     [
                       ['process_flow', 'Process Chevron Flow (4 Steps)'],
@@ -1987,11 +2195,34 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                         props.onInsertSmartArt(kind);
                         setOpenMenu(null);
                       }}
-                      className="w-full text-left px-3 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 font-medium text-[#1f1f1f] dark:text-slate-100"
+                      className="w-full inline-flex items-center gap-2.5 text-left px-2.5 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 font-medium text-xs text-[#1f1f1f] dark:text-slate-100 transition-colors"
                     >
-                      {title}
+                      <MiniSmartArtIcon kind={kind} />
+                      <span className="truncate">{title}</span>
                     </button>
                   ))}
+                  <div className="pt-1.5 mt-1 border-t border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                    <button
+                      onClick={() => {
+                        props.onOpenInfographicStudio();
+                        setOpenMenu(null);
+                      }}
+                      className="w-full inline-flex items-center gap-2 text-left px-2.5 py-2 rounded-xl bg-blue-50/70 dark:bg-sky-950/50 hover:bg-blue-100/80 dark:hover:bg-sky-900/60 font-semibold text-xs text-[#0b57d0] dark:text-sky-300 transition-colors"
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">All 22 Diagrams Studio…</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        props.onOpenMindMapStudio();
+                        setOpenMenu(null);
+                      }}
+                      className="w-full inline-flex items-center gap-2 text-left px-2.5 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/50 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60 font-semibold text-xs text-emerald-700 dark:text-emerald-300 transition-colors"
+                    >
+                      <Network className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Mind Map Studio (Import / Templates)…</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -2006,7 +2237,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'insert_charts' && (
-                <div className="fixed mt-1.5 w-52 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2 z-50 grid grid-cols-2 gap-1">
+                <div className="fixed mt-1.5 w-72 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 grid grid-cols-2 gap-1 border border-slate-200/80 dark:border-slate-700/80">
                   {(
                     [
                       ['bar', 'Bar Chart'],
@@ -2025,9 +2256,10 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                         props.onAddChart(k);
                         setOpenMenu(null);
                       }}
-                      className="text-left px-2.5 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[11px] font-medium"
+                      className="inline-flex items-center gap-2 text-left px-2.5 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[11px] font-medium text-[#1f1f1f] dark:text-slate-100 transition-colors"
                     >
-                      {lbl}
+                      <MiniChartIcon kind={k} />
+                      <span className="truncate">{lbl}</span>
                     </button>
                   ))}
                 </div>
@@ -2143,8 +2375,8 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'insert_action' && (
-                <div className="fixed mt-1.5 w-52 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2 z-50 space-y-1">
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase text-[#737373]">
+                <div className="fixed mt-1.5 w-56 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2 z-50 space-y-1 border border-slate-200/80 dark:border-slate-700/80">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase text-[#737373] dark:text-slate-400">
                     Action Buttons
                   </div>
                   {ACTION_BUTTONS.map((btn) => (
@@ -2154,9 +2386,10 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                         props.onInsertActionButton(btn);
                         setOpenMenu(null);
                       }}
-                      className="w-full text-left px-3 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[11px] font-medium"
+                      className="w-full inline-flex items-center gap-2 text-left px-3 py-1.5 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[11px] font-medium text-[#1f1f1f] dark:text-slate-100 transition-colors"
                     >
-                      {btn.label}
+                      <MiniActionIcon id={btn.id} />
+                      <span>{btn.label}</span>
                     </button>
                   ))}
                 </div>
@@ -2231,22 +2464,42 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'insert_equation' && (
-                <div className="fixed mt-1.5 w-64 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 space-y-1">
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase text-[#737373]">
-                    Insert Equation Preset
+                <div className="fixed mt-1.5 w-80 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 space-y-1 border border-slate-200/80 dark:border-slate-700/80">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase text-[#737373] dark:text-slate-400">
+                    Quick Equation Presets
                   </div>
-                  {EQUATION_PRESETS.map((eq) => (
+                  <div className="max-h-72 overflow-y-auto space-y-1 pr-0.5">
+                    {EQUATION_PRESETS.slice(0, 8).map((eq) => (
+                      <button
+                        key={eq.label}
+                        onClick={() => {
+                          props.onAddEquation(eq.latex);
+                          setOpenMenu(null);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors flex flex-col gap-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-[#1f1f1f] dark:text-slate-100 truncate">{eq.label}</span>
+                          <span className="text-[9px] text-slate-400 shrink-0">{eq.category}</span>
+                        </div>
+                        <span className="text-xs font-serif text-[#0b57d0] dark:text-sky-400 truncate">
+                          {formatLatexToUnicode(eq.latex)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pt-1.5 mt-1 border-t border-slate-200/80 dark:border-slate-700/80">
                     <button
-                      key={eq.label}
                       onClick={() => {
-                        props.onAddEquation(eq.latex);
+                        props.onOpenEquationLibrary();
                         setOpenMenu(null);
                       }}
-                      className="w-full text-left px-3 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-[11px] font-medium"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0b57d0] hover:bg-[#0842a0] text-white text-xs font-semibold transition-colors"
                     >
-                      {eq.label}
+                      <Sigma className="w-3.5 h-3.5 shrink-0" />
+                      <span>Browse All {EQUATION_PRESETS.length} Equations &amp; Custom LaTeX…</span>
                     </button>
-                  ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -2299,8 +2552,11 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'insert_video' && (
-                <div className="fixed mt-1.5 w-72 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-3 z-50 space-y-2">
-                  <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#9dd2ff] text-black text-[11px] font-medium cursor-pointer">
+                <div className="fixed mt-1.5 w-80 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-3 z-50 space-y-2 border border-slate-200/80 dark:border-slate-700/80">
+                  <div className="text-[10px] font-semibold uppercase text-[#737373] dark:text-slate-400 px-1">
+                    Insert Video
+                  </div>
+                  <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black text-[11px] font-semibold cursor-pointer transition-colors">
                     <Video className="w-3.5 h-3.5" /> Video from This Device...
                     <input
                       type="file"
@@ -2319,7 +2575,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                       setOpenMenu(null);
                       props.onCaptureScreenRecording();
                     }}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f2f0f0] dark:bg-slate-800 hover:bg-[#e5e2e2] text-[11px] font-medium"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f2f0f0] dark:bg-slate-800 hover:bg-[#e5e2e2] dark:hover:bg-slate-700 text-[#1f1f1f] dark:text-slate-100 text-[11px] font-medium transition-colors"
                   >
                     <MonitorPlay className="w-3.5 h-3.5" /> {props.isRecordingMedia ? 'Recording Screen...' : 'Screen Recording'}
                   </button>
@@ -2328,8 +2584,15 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                       type="url"
                       value={mediaUrlDraft}
                       onChange={(e) => setMediaUrlDraft(e.target.value)}
-                      placeholder="Direct MP4 / WebM URL..."
-                      className="flex-1 px-2.5 py-1 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[11px] outline-none"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && mediaUrlDraft.trim()) {
+                          props.onInsertMediaUrl(mediaUrlDraft.trim(), 'video', 'Online Video');
+                          setMediaUrlDraft('');
+                          setOpenMenu(null);
+                        }
+                      }}
+                      placeholder="YouTube, Vimeo or MP4 URL..."
+                      className="flex-1 px-2.5 py-1.5 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[#1f1f1f] dark:text-slate-100 text-[11px] outline-none"
                     />
                     <button
                       onClick={() => {
@@ -2339,7 +2602,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                           setOpenMenu(null);
                         }
                       }}
-                      className="px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] font-medium"
+                      className="px-3 py-1.5 rounded-full bg-slate-900 dark:bg-sky-400 text-white dark:text-slate-950 text-[11px] font-semibold"
                     >
                       Embed
                     </button>
@@ -2358,8 +2621,11 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                 <ChevronDown className="w-3 h-3" />
               </button>
               {openMenu === 'insert_audio' && (
-                <div className="fixed mt-1.5 w-64 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-3 z-50 space-y-2">
-                  <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#9dd2ff] text-black text-[11px] font-medium cursor-pointer">
+                <div className="fixed mt-1.5 w-72 rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-3 z-50 space-y-2 border border-slate-200/80 dark:border-slate-700/80">
+                  <div className="text-[10px] font-semibold uppercase text-[#737373] dark:text-slate-400 px-1">
+                    Insert Audio
+                  </div>
+                  <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black text-[11px] font-semibold cursor-pointer transition-colors">
                     <Volume2 className="w-3.5 h-3.5" /> Audio on My Device...
                     <input
                       type="file"
@@ -2378,10 +2644,38 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                       setOpenMenu(null);
                       props.onRecordMicAudio();
                     }}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f2f0f0] dark:bg-slate-800 hover:bg-[#e5e2e2] text-[11px] font-medium"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f2f0f0] dark:bg-slate-800 hover:bg-[#e5e2e2] dark:hover:bg-slate-700 text-[#1f1f1f] dark:text-slate-100 text-[11px] font-medium transition-colors"
                   >
                     <Mic className="w-3.5 h-3.5 text-rose-600" /> {props.isRecordingMedia ? 'Recording...' : 'Record Audio...'}
                   </button>
+                  <div className="flex gap-1.5 pt-1">
+                    <input
+                      type="url"
+                      value={audioUrlDraft}
+                      onChange={(e) => setAudioUrlDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && audioUrlDraft.trim()) {
+                          props.onInsertMediaUrl(audioUrlDraft.trim(), 'audio', 'Online Audio');
+                          setAudioUrlDraft('');
+                          setOpenMenu(null);
+                        }
+                      }}
+                      placeholder="Direct MP3 / WAV / OGG URL..."
+                      className="flex-1 px-2.5 py-1.5 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[#1f1f1f] dark:text-slate-100 text-[11px] outline-none"
+                    />
+                    <button
+                      onClick={() => {
+                        if (audioUrlDraft.trim()) {
+                          props.onInsertMediaUrl(audioUrlDraft.trim(), 'audio', 'Online Audio');
+                          setAudioUrlDraft('');
+                          setOpenMenu(null);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-slate-900 dark:bg-sky-400 text-white dark:text-slate-950 text-[11px] font-semibold"
+                    >
+                      Embed
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -4260,6 +4554,21 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
               active={props.colorDisplayMode === 'bw'}
               onClick={() => props.onChangeColorDisplayMode('bw')}
             />
+            <label className="inline-flex items-center gap-1.5 px-2 h-8 rounded-lg bg-[#f2f0f0] dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 shrink-0">
+              <Eye className="w-3.5 h-3.5 text-[#0b57d0]" />
+              <select
+                aria-label="Colorblind Vision Simulation"
+                value={props.colorDisplayMode}
+                onChange={(e) => props.onChangeColorDisplayMode(e.target.value as ColorDisplayMode)}
+                className="bg-transparent outline-none text-[11px] font-medium cursor-pointer"
+              >
+                {VISION_SIMULATION_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="text-slate-900 bg-white">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <Divider />
 
@@ -4683,8 +4992,9 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
         {activeTab === 'ai' && (
           <>
             <RibbonBtn icon={<Sparkles className="w-3.5 h-3.5" />} label="Toggle AI Studio Drawer" onClick={props.onToggleAiDrawer} />
+            <RibbonBtn icon={<GraduationCap className="w-3.5 h-3.5 text-[#0b57d0]" />} label="Course Studio" onClick={props.onOpenCourseStudio} />
             <span className="text-[#444746] dark:text-slate-400 whitespace-nowrap">
-              Generate decks from topics, summarize documents into slides, translate text, or turn raw data into charts.
+              Build full courses (Elementary to University) from AI, files, video, YouTube &amp; web sources.
             </span>
           </>
         )}

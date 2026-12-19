@@ -308,8 +308,9 @@ export const ExportModal: React.FC<{
   onExportPdf: (scope: 'all' | 'current' | 'selected', includeNotes: boolean) => void;
   onExportImage: (format: 'png' | 'jpeg' | 'svg') => void;
   onExportPptx: () => void;
+  onExportHtml?: (includeNotes: boolean) => void;
   onClose: () => void;
-}> = ({ slideCount, selectedCount, onExportPdf, onExportImage, onExportPptx, onClose }) => {
+}> = ({ slideCount, selectedCount, onExportPdf, onExportImage, onExportPptx, onExportHtml, onClose }) => {
   const [scope, setScope] = useState<'all' | 'current' | 'selected'>('all');
   const [includeNotes, setIncludeNotes] = useState(true);
 
@@ -422,7 +423,7 @@ export const ExportModal: React.FC<{
             </div>
           </div>
 
-          <div className="p-4 rounded-[24px] bg-white dark:bg-slate-800/70 elevation-card flex items-center justify-between">
+          <div className="p-4 rounded-[24px] bg-white dark:bg-slate-800/70 elevation-card flex items-center justify-between gap-3">
             <div>
               <div className="font-medium text-[#1f1f1f] dark:text-slate-200">PowerPoint (.pptx)</div>
               <div className="text-[#737373]">Open XML Presentation archive</div>
@@ -432,11 +433,33 @@ export const ExportModal: React.FC<{
                 onExportPptx();
                 onClose();
               }}
-              className="px-4 h-9 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black font-medium transition-colors"
+              className="px-4 h-9 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black font-medium transition-colors whitespace-nowrap shrink-0"
             >
               Export .pptx
             </button>
           </div>
+
+          {onExportHtml && (
+            <div className="p-4 rounded-[24px] bg-white dark:bg-slate-800/70 elevation-card flex items-center justify-between gap-3">
+              <div>
+                <div className="font-medium text-[#1f1f1f] dark:text-slate-200">
+                  Interactive Web Deck (.html)
+                </div>
+                <div className="text-[#737373]">
+                  Standalone offline deck with notes, grid &amp; keyboard nav
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  onExportHtml(includeNotes);
+                  onClose();
+                }}
+                className="px-4 h-9 rounded-full bg-[#0b57d0] hover:bg-[#0842a0] text-white font-medium transition-colors whitespace-nowrap shrink-0"
+              >
+                Export .html
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
