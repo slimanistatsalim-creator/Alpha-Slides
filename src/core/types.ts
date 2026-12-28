@@ -265,6 +265,12 @@ export interface ChartElement extends BaseElement {
   series: ChartSeries[];
   showLegend: boolean;
   showGrid: boolean;
+  smoothCurve?: boolean;
+  lineWidth?: number;
+  showPoints?: boolean;
+  showValues?: boolean;
+  areaOpacity?: number;
+  valueSuffix?: string;
   xAxisLabel?: string;
   yAxisLabel?: string;
   backgroundColor: string;

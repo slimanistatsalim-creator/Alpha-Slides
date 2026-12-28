@@ -30,6 +30,115 @@ export type CourseSourceKind =
 
 export type CourseLanguage = 'ar' | 'en' | 'fr';
 
+export type CourseAiModelId =
+  | 'auto'
+  | 'gemini-3.5-flash-lite'
+  | 'gemini-4-helium'
+  | 'gemini-3.1-flash-lite'
+  | 'gemini-helium'
+  | 'gemini-3.5-flash'
+  | 'gemini-3.8-flash'
+  | 'gemma-4-31b-it'
+  | 'gemma-4-26b-a4b-it'
+  | 'gemini-4-hydrogen'
+  | 'pollinations-openai'
+  | 'nvidia-deepseek-qwen-auto';
+
+export interface CourseAiModelOption {
+  id: CourseAiModelId;
+  labelAr: string;
+  labelEn: string;
+  badgeAr: string;
+  badgeEn: string;
+}
+
+export const FREE_AI_MODEL_OPTIONS: CourseAiModelOption[] = [
+  {
+    id: 'auto',
+    labelAr: 'تلقائي (سباق ذكي بين 10 نماذج مجانية)',
+    labelEn: 'Auto (Smart 10-Model Free Failover)',
+    badgeAr: 'موصى به',
+    badgeEn: 'Recommended',
+  },
+  {
+    id: 'nvidia-deepseek-qwen-auto',
+    labelAr: 'تلقائي ذكي (NVIDIA + DeepSeek + Qwen + FLUX)',
+    labelEn: 'Smart Auto (NVIDIA + DeepSeek + Qwen + FLUX)',
+    badgeAr: 'ذكي مجاني',
+    badgeEn: 'Smart Free',
+  },
+  {
+    id: 'gemini-3.5-flash-lite',
+    labelAr: 'Gemini 3.5 Flash-Lite — فائق السرعة (الأفضل لتفادي 504)',
+    labelEn: 'Gemini 3.5 Flash-Lite — Ultra-Fast (Best Anti-504)',
+    badgeAr: 'الأسرع',
+    badgeEn: 'Fastest',
+  },
+  {
+    id: 'gemini-4-helium',
+    labelAr: 'Gemini 4 Helium — جيل جديد فائق الاستجابة',
+    labelEn: 'Gemini 4 Helium — Next-Gen Ultra-Responsive',
+    badgeAr: 'جديد',
+    badgeEn: 'New',
+  },
+  {
+    id: 'gemini-3.1-flash-lite',
+    labelAr: 'Gemini 3.1 Flash-Lite — خفيف وعالي الثبات',
+    labelEn: 'Gemini 3.1 Flash-Lite — High-Availability Lite',
+    badgeAr: 'ثابت',
+    badgeEn: 'Reliable',
+  },
+  {
+    id: 'gemini-helium',
+    labelAr: 'Gemini Helium (Flash) — متوازن وعلمي',
+    labelEn: 'Gemini Helium (Flash) — Balanced',
+    badgeAr: 'مجاني',
+    badgeEn: 'Free',
+  },
+  {
+    id: 'gemini-3.5-flash',
+    labelAr: 'Gemini 3.5 Flash — صياغة غنية وهيكلة ذكية',
+    labelEn: 'Gemini 3.5 Flash — Rich Structured Writing',
+    badgeAr: 'ذكي',
+    badgeEn: 'Smart',
+  },
+  {
+    id: 'gemini-3.8-flash',
+    labelAr: 'Gemini 3.8 Flash — قوي في العربية والمنطق',
+    labelEn: 'Gemini 3.8 Flash — Strong Multilingual & Reasoning',
+    badgeAr: 'متقدم',
+    badgeEn: 'Pro-Lite',
+  },
+  {
+    id: 'gemma-4-31b-it',
+    labelAr: 'Gemma 4 31B — مفتوح المصدر ضخم (ممتاز للعربية والعلوم)',
+    labelEn: 'Gemma 4 31B — Free Open-Weight (Arabic & STEM)',
+    badgeAr: 'مفتوح 31B',
+    badgeEn: 'Open 31B',
+  },
+  {
+    id: 'gemma-4-26b-a4b-it',
+    labelAr: 'Gemma 4 26B MoE — مفتوح المصدر سريع وخبير',
+    labelEn: 'Gemma 4 26B MoE — Free Open-Weight (Fast MoE)',
+    badgeAr: 'MoE 26B',
+    badgeEn: 'MoE 26B',
+  },
+  {
+    id: 'gemini-4-hydrogen',
+    labelAr: 'Gemini 4 Hydrogen — تفكير أعمق',
+    labelEn: 'Gemini 4 Hydrogen — Deeper Reasoning',
+    badgeAr: 'عميق',
+    badgeEn: 'Deep',
+  },
+  {
+    id: 'pollinations-openai',
+    labelAr: 'Pollinations GPT-OSS/Luna — مجاني بدون مفتاح (احتياطي)',
+    labelEn: 'Pollinations Free AI — No Key Required (Backup)',
+    badgeAr: 'بدون مفتاح',
+    badgeEn: 'No Key',
+  },
+];
+
 export interface CourseLevelSpec {
   id: AcademicLevel;
   labelEn: string;
@@ -158,9 +267,69 @@ export interface CourseLesson {
   bullets: string[];
   example?: string;
   equation?: string;
+  keyCitation?: string;
   speakerNotes: string;
   mediaUrl?: string;
   mediaTitle?: string;
+}
+
+export type ScientificFigureKind =
+  | 'concept_map'
+  | 'process_pipeline'
+  | 'cycle_loop'
+  | 'layered_arch'
+  | 'comparison_grid'
+  | 'hierarchy_tree';
+
+export interface ScientificFigureNode {
+  label: string;
+  detail?: string;
+  color?: string;
+}
+
+export interface ScientificFigureSpec {
+  id: string;
+  kind: ScientificFigureKind;
+  title: string;
+  caption?: string;
+  nodes: ScientificFigureNode[];
+  isRtl?: boolean;
+}
+
+export interface CourseMethodology {
+  framework: string;
+  researchMethod: string;
+  assessmentStrategy: string;
+  bloomProgression: string[];
+  prerequisites: string[];
+}
+
+export interface CourseGlossaryItem {
+  term: string;
+  definition: string;
+}
+
+export interface CourseFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface CourseStudyGuide {
+  executiveSummary: string;
+  faqs: CourseFaqItem[];
+  examTips: string[];
+}
+
+export interface GroundedSourceCitation {
+  title: string;
+  url: string;
+}
+
+export interface PodcastDialogueLine {
+  speaker: 'A' | 'B';
+  name: string;
+  text: string;
+  style?: string;
 }
 
 export interface CourseModule {
@@ -168,11 +337,14 @@ export interface CourseModule {
   weekLabel: string;
   title: string;
   summary: string;
+  methodologyNote?: string;
+  caseStudy?: string;
   objectives: string[];
   keyConcepts: string[];
   lessons: CourseLesson[];
   activity: string;
   quiz: CourseQuizQuestion[];
+  visualFigure?: ScientificFigureSpec;
 }
 
 export interface CourseGradingItem {
@@ -194,6 +366,11 @@ export interface CourseBlueprint {
   description: string;
   themeId: string;
   objectives: string[];
+  methodology?: CourseMethodology;
+  keyTerms?: CourseGlossaryItem[];
+  studyGuide?: CourseStudyGuide;
+  groundedSources?: GroundedSourceCitation[];
+  podcastScript?: PodcastDialogueLine[];
   modules: CourseModule[];
   grading: CourseGradingItem[];
   references: string[];
@@ -202,12 +379,16 @@ export interface CourseBlueprint {
 
 export interface BuildCourseSlidesOptions {
   includeOverview?: boolean;
+  includeMethodology?: boolean;
   includeSyllabusTable?: boolean;
   includeGradingChart?: boolean;
+  includeGlossary?: boolean;
+  includeFigures?: boolean;
   includeActivities?: boolean;
   includeQuizzes?: boolean;
   includeEquations?: boolean;
   includeEmbeddedMedia?: boolean;
+  includeStudyGuide?: boolean;
   includeReferences?: boolean;
   canvasWidth?: number;
   canvasHeight?: number;
@@ -286,15 +467,214 @@ export function getCourseStats(bp: CourseBlueprint): {
   const estimatedSlides =
     1 + // Cover
     1 + // Overview & Objectives
+    (bp.methodology ? 1 : 0) + // Methodology
     1 + // Syllabus table
     (bp.grading.length > 0 ? 1 : 0) + // Grading chart
+    (bp.keyTerms && bp.keyTerms.length > 0 ? 1 : 0) + // Glossary
     modules + // Module divider slides
     lessons + // Lesson slides
+    bp.modules.filter((m) => Boolean(m.visualFigure)).length + // Scientific figure slides
     bp.modules.filter((m) => m.activity.trim().length > 0).length + // Activities
     bp.modules.filter((m) => m.quiz.length > 0).length + // Quiz slides
+    (bp.studyGuide && bp.studyGuide.faqs.length > 0 ? 1 : 0) + // Briefing/FAQ
     1 + // References
     1; // Summary / Closing
   return { modules, lessons, quizzes, sources, estimatedSlides };
+}
+
+function escapeXml(str: string): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function wrapSvgText(text: string, maxChars: number, maxLines = 2): string[] {
+  const words = String(text ?? '').trim().split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) cur = w;
+    else if ((cur + ' ' + w).length <= maxChars) cur += ' ' + w;
+    else {
+      lines.push(cur);
+      cur = w;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  return lines.slice(0, maxLines);
+}
+
+/**
+ * Deterministically renders a publication-grade scientific SVG diagram safely
+ * (XML-escaped text, crisp vector geometry, zero raw HTML injection).
+ */
+export function renderScientificFigureSvg(
+  spec: ScientificFigureSpec,
+  accentColor = '#0B57D0',
+  isDark = false
+): string {
+  const W = 820;
+  const H = 380;
+  const bg = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
+  const stroke = isDark ? '#334155' : '#CBD5E1';
+  const textPrimary = isDark ? '#F8FAFC' : '#0F172A';
+  const textSub = isDark ? '#94A3B8' : '#475569';
+  const palette = [accentColor, '#0284C7', '#059669', '#7C3AED', '#D97706', '#BE123C'];
+  const nodes = (spec.nodes || []).slice(0, 6);
+  const dirAttr = spec.isRtl ? 'direction="rtl"' : 'direction="ltr"';
+  const font = spec.isRtl ? 'Cairo, Tajawal, sans-serif' : 'Inter, DM Sans, sans-serif';
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${escapeXml(font)}" ${dirAttr}>`,
+    `<rect width="${W}" height="${H}" rx="20" fill="${bg}" stroke="${stroke}" stroke-width="1.5"/>`,
+    `<text x="${W / 2}" y="38" text-anchor="middle" font-size="18" font-weight="700" fill="${textPrimary}">${escapeXml(spec.title.slice(0, 72))}</text>`,
+  ];
+
+  const count = Math.max(1, nodes.length);
+
+  if (spec.kind === 'process_pipeline') {
+    const gap = 18;
+    const boxW = Math.floor((W - 80 - gap * (count - 1)) / count);
+    const boxH = 175;
+    const y0 = 100;
+    const ordered = spec.isRtl ? [...nodes].reverse() : nodes;
+    ordered.forEach((n, i) => {
+      const col = n.color || palette[i % palette.length];
+      const x = 40 + i * (boxW + gap);
+      parts.push(`<rect x="${x}" y="${y0}" width="${boxW}" height="${boxH}" rx="14" fill="${cardBg}" stroke="${col}" stroke-width="2"/>`);
+      parts.push(`<rect x="${x}" y="${y0}" width="${boxW}" height="34" rx="14" fill="${col}"/>`);
+      parts.push(`<rect x="${x}" y="${y0 + 20}" width="${boxW}" height="14" fill="${col}"/>`);
+      const stepNum = spec.isRtl ? count - i : i + 1;
+      parts.push(`<text x="${x + boxW / 2}" y="${y0 + 23}" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">${stepNum}</text>`);
+      const tLines = wrapSvgText(n.label, Math.max(10, Math.floor(boxW / 9)), 2);
+      tLines.forEach((ln, li) => {
+        parts.push(`<text x="${x + boxW / 2}" y="${y0 + 66 + li * 19}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${textPrimary}">${escapeXml(ln)}</text>`);
+      });
+      if (n.detail) {
+        const dLines = wrapSvgText(n.detail, Math.max(12, Math.floor(boxW / 7.5)), 3);
+        dLines.forEach((ln, li) => {
+          parts.push(`<text x="${x + boxW / 2}" y="${y0 + 114 + li * 16}" text-anchor="middle" font-size="11" fill="${textSub}">${escapeXml(ln)}</text>`);
+        });
+      }
+      if (i < count - 1) {
+        const ax = x + boxW + 2;
+        const ay = y0 + boxH / 2;
+        parts.push(`<polygon points="${spec.isRtl ? `${ax + gap - 4},${ay - 7} ${ax + 2},${ay} ${ax + gap - 4},${ay + 7}` : `${ax},${ay - 7} ${ax + gap - 4},${ay} ${ax},${ay + 7}`}" fill="${accentColor}"/>`);
+      }
+    });
+  } else if (spec.kind === 'layered_arch') {
+    const gap = 12;
+    const layerH = Math.min(54, Math.floor((H - 115 - gap * (count - 1)) / count));
+    const startY = 66;
+    nodes.forEach((n, i) => {
+      const col = n.color || palette[i % palette.length];
+      const y = startY + i * (layerH + gap);
+      parts.push(`<rect x="64" y="${y}" width="${W - 128}" height="${layerH}" rx="12" fill="${cardBg}" stroke="${col}" stroke-width="2"/>`);
+      parts.push(`<rect x="${spec.isRtl ? W - 64 - 16 : 64}" y="${y}" width="16" height="${layerH}" rx="6" fill="${col}"/>`);
+      parts.push(`<text x="${W / 2}" y="${y + (n.detail ? layerH * 0.44 : layerH * 0.58)}" text-anchor="middle" font-size="14" font-weight="700" fill="${textPrimary}">${escapeXml(n.label.slice(0, 62))}</text>`);
+      if (n.detail) {
+        parts.push(`<text x="${W / 2}" y="${y + layerH * 0.78}" text-anchor="middle" font-size="11" fill="${textSub}">${escapeXml(n.detail.slice(0, 88))}</text>`);
+      }
+    });
+  } else if (spec.kind === 'cycle_loop') {
+    const cx = W / 2;
+    const cy = 198;
+    const r = 104;
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${stroke}" stroke-width="3" stroke-dasharray="7 6"/>`);
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="42" fill="${accentColor}"/>`);
+    const core = wrapSvgText(spec.title, 10, 2);
+    core.forEach((ln, li) => {
+      parts.push(`<text x="${cx}" y="${cy - (core.length - 1) * 7 + li * 14 + 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">${escapeXml(ln)}</text>`);
+    });
+    nodes.forEach((n, i) => {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / count;
+      const nx = cx + Math.cos(ang) * r;
+      const ny = cy + Math.sin(ang) * r;
+      const bw = 152;
+      const bh = 62;
+      const col = n.color || palette[i % palette.length];
+      parts.push(`<rect x="${nx - bw / 2}" y="${ny - bh / 2}" width="${bw}" height="${bh}" rx="12" fill="${cardBg}" stroke="${col}" stroke-width="2"/>`);
+      parts.push(`<text x="${nx}" y="${ny - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${textPrimary}">${escapeXml(n.label.slice(0, 26))}</text>`);
+      if (n.detail) {
+        parts.push(`<text x="${nx}" y="${ny + 13}" text-anchor="middle" font-size="10" fill="${textSub}">${escapeXml(n.detail.slice(0, 32))}</text>`);
+      }
+    });
+  } else if (spec.kind === 'hierarchy_tree') {
+    const rootNode = nodes[0] ?? { label: spec.title };
+    const kids = nodes.slice(1);
+    const rw = 260;
+    const rh = 56;
+    parts.push(`<rect x="${W / 2 - rw / 2}" y="66" width="${rw}" height="${rh}" rx="14" fill="${accentColor}"/>`);
+    parts.push(`<text x="${W / 2}" y="99" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">${escapeXml(rootNode.label.slice(0, 38))}</text>`);
+    const kCount = Math.max(1, kids.length);
+    const gap = 16;
+    const kw = Math.min(180, Math.floor((W - 80 - gap * (kCount - 1)) / kCount));
+    const totalW = kCount * kw + (kCount - 1) * gap;
+    const startX = (W - totalW) / 2;
+    kids.forEach((n, i) => {
+      const kx = startX + i * (kw + gap);
+      const ky = 178;
+      const col = n.color || palette[(i + 1) % palette.length];
+      parts.push(`<path d="M ${W / 2} 122 L ${W / 2} 148 L ${kx + kw / 2} 148 L ${kx + kw / 2} ${ky}" fill="none" stroke="${stroke}" stroke-width="2"/>`);
+      parts.push(`<rect x="${kx}" y="${ky}" width="${kw}" height="120" rx="14" fill="${cardBg}" stroke="${col}" stroke-width="2"/>`);
+      const tLines = wrapSvgText(n.label, Math.max(10, Math.floor(kw / 8.5)), 2);
+      tLines.forEach((ln, li) => {
+        parts.push(`<text x="${kx + kw / 2}" y="${ky + 34 + li * 18}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${textPrimary}">${escapeXml(ln)}</text>`);
+      });
+      if (n.detail) {
+        const dLines = wrapSvgText(n.detail, Math.max(12, Math.floor(kw / 7)), 3);
+        dLines.forEach((ln, li) => {
+          parts.push(`<text x="${kx + kw / 2}" y="${ky + 76 + li * 15}" text-anchor="middle" font-size="10.5" fill="${textSub}">${escapeXml(ln)}</text>`);
+        });
+      }
+    });
+  } else {
+    // concept_map or comparison_grid (clean balanced multi-card scientific schematic)
+    const cols = count <= 2 ? 2 : count <= 4 ? 2 : 3;
+    const rows = Math.ceil(count / cols);
+    const gx = 20;
+    const gy = 18;
+    const cw = Math.floor((W - 88 - gx * (cols - 1)) / cols);
+    const ch = Math.floor((H - 118 - gy * (rows - 1)) / rows);
+    nodes.forEach((n, i) => {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const colIdx = spec.isRtl ? cols - 1 - c : c;
+      const x = 44 + colIdx * (cw + gx);
+      const y = 66 + r * (ch + gy);
+      const col = n.color || palette[i % palette.length];
+      parts.push(`<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="14" fill="${cardBg}" stroke="${stroke}" stroke-width="1.5"/>`);
+      parts.push(`<circle cx="${spec.isRtl ? x + cw - 24 : x + 24}" cy="${y + 26}" r="10" fill="${col}"/>`);
+      parts.push(`<text x="${spec.isRtl ? x + cw - 24 : x + 24}" y="${y + 30}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">${i + 1}</text>`);
+      const tLines = wrapSvgText(n.label, Math.max(14, Math.floor((cw - 60) / 8)), 2);
+      tLines.forEach((ln, li) => {
+        const tx = spec.isRtl ? x + cw - 44 : x + 44;
+        parts.push(`<text x="${tx}" y="${y + 28 + li * 17}" text-anchor="${spec.isRtl ? 'end' : 'start'}" font-size="13" font-weight="700" fill="${textPrimary}">${escapeXml(ln)}</text>`);
+      });
+      if (n.detail) {
+        const dLines = wrapSvgText(n.detail, Math.max(18, Math.floor((cw - 36) / 7)), 3);
+        dLines.forEach((ln, li) => {
+          const tx = spec.isRtl ? x + cw - 18 : x + 18;
+          parts.push(`<text x="${tx}" y="${y + 68 + li * 16}" text-anchor="${spec.isRtl ? 'end' : 'start'}" font-size="11" fill="${textSub}">${escapeXml(ln)}</text>`);
+        });
+      }
+    });
+  }
+
+  if (spec.caption) {
+    parts.push(`<text x="${W / 2}" y="${H - 18}" text-anchor="middle" font-size="11" font-style="italic" fill="${textSub}">${escapeXml(spec.caption.slice(0, 110))}</text>`);
+  }
+  parts.push(`</svg>`);
+  return parts.join('');
+}
+
+export function figureSpecToDataUrl(spec: ScientificFigureSpec, accentColor = '#0B57D0', isDark = false): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderScientificFigureSvg(spec, accentColor, isDark))}`;
 }
 
 export function createEmptyCourseBlueprint(
@@ -982,15 +1362,28 @@ export function exportCourseSyllabusMarkdown(bp: CourseBlueprint): string {
   lines.push(`## ${isAr ? 'مخرجات التعلم المستهدفة' : 'Learning Objectives'}`);
   bp.objectives.forEach((o, i) => lines.push(`${i + 1}. ${o}`));
   lines.push('');
+  if (bp.methodology) {
+    lines.push(`## ${isAr ? 'المنهجية العلمية والإطار البيداغوجي' : 'Scientific & Pedagogical Methodology'}`);
+    lines.push(`- **${isAr ? 'الإطار المنهجي' : 'Framework'}:** ${bp.methodology.framework}`);
+    lines.push(`- **${isAr ? 'منهج البحث والتدريس' : 'Research / Teaching Method'}:** ${bp.methodology.researchMethod}`);
+    lines.push(`- **${isAr ? 'استراتيجية التقويم' : 'Assessment Strategy'}:** ${bp.methodology.assessmentStrategy}`);
+    if (bp.methodology.prerequisites.length > 0) {
+      lines.push(`- **${isAr ? 'المتطلبات القبلية' : 'Prerequisites'}:** ${bp.methodology.prerequisites.join(' · ')}`);
+    }
+    lines.push('');
+  }
   bp.modules.forEach((m, idx) => {
     lines.push(`## ${isAr ? `الوحدة ${idx + 1}` : `Module ${idx + 1}`}: ${m.title} (${m.weekLabel})`);
     lines.push(m.summary);
+    if (m.methodologyNote) lines.push(`\n*${isAr ? 'ملاحظة منهجية' : 'Methodological Note'}:* ${m.methodologyNote}`);
+    if (m.caseStudy) lines.push(`\n*${isAr ? 'دراسة حالة' : 'Case Study'}:* ${m.caseStudy}`);
     lines.push('');
     m.lessons.forEach((l) => {
       lines.push(`### ${l.title}`);
       l.bullets.forEach((b) => lines.push(`- ${b}`));
       if (l.equation) lines.push(`\n> Formula: \`${l.equation}\``);
       if (l.example) lines.push(`\n*${isAr ? 'مثال' : 'Example'}:* ${l.example}`);
+      if (l.keyCitation) lines.push(`\n*${isAr ? 'مرجع' : 'Citation'}:* ${l.keyCitation}`);
       lines.push('');
     });
     if (m.activity) lines.push(`**${isAr ? 'نشاط تطبيقي' : 'Activity'}:** ${m.activity}\n`);
@@ -1005,14 +1398,26 @@ export function exportCourseSyllabusMarkdown(bp: CourseBlueprint): string {
       lines.push('');
     }
   });
+  if (bp.keyTerms && bp.keyTerms.length > 0) {
+    lines.push(`## ${isAr ? 'مسرد المصطلحات العلمية' : 'Key Terminology Glossary'}`);
+    bp.keyTerms.forEach((t) => lines.push(`- **${t.term}:** ${t.definition}`));
+    lines.push('');
+  }
+  if (bp.studyGuide && bp.studyGuide.faqs.length > 0) {
+    lines.push(`## ${isAr ? 'دليل المراجعة والأسئلة الشائعة' : 'Study Guide & FAQs'}`);
+    lines.push(bp.studyGuide.executiveSummary);
+    bp.studyGuide.faqs.forEach((f) => lines.push(`\n**Q: ${f.question}**\nA: ${f.answer}`));
+    lines.push('');
+  }
   if (bp.grading.length > 0) {
     lines.push(`## ${isAr ? 'توزيع الدرجات والتقييم' : 'Grading Breakdown'}`);
     bp.grading.forEach((g) => lines.push(`- ${g.label}: ${g.weight}%`));
     lines.push('');
   }
-  if (bp.references.length > 0) {
-    lines.push(`## ${isAr ? 'المصادر والمراجع' : 'References & Sources'}`);
+  if (bp.references.length > 0 || (bp.groundedSources && bp.groundedSources.length > 0)) {
+    lines.push(`## ${isAr ? 'المصادر والمراجع العلمية المعتمدة' : 'Academic References & Verified Sources'}`);
     bp.references.forEach((r) => lines.push(`- ${r}`));
+    (bp.groundedSources ?? []).forEach((gs) => lines.push(`- [${gs.title}](${gs.url})`));
   }
   return lines.join('\n');
 }
@@ -1100,12 +1505,16 @@ export function buildCourseSlides(
   const softAccent = dark ? 'rgba(56,189,248,0.18)' : `${theme.accent}18`;
 
   const includeOverview = options.includeOverview !== false;
+  const includeMethodology = options.includeMethodology !== false;
   const includeSyllabusTable = options.includeSyllabusTable !== false;
   const includeGradingChart = options.includeGradingChart !== false;
+  const includeGlossary = options.includeGlossary !== false;
+  const includeFigures = options.includeFigures !== false;
   const includeActivities = options.includeActivities !== false;
   const includeQuizzes = options.includeQuizzes !== false;
   const includeEquations = options.includeEquations !== false;
   const includeEmbeddedMedia = options.includeEmbeddedMedia !== false;
+  const includeStudyGuide = options.includeStudyGuide !== false;
   const includeReferences = options.includeReferences !== false;
 
   const slides: Slide[] = [];
@@ -1365,6 +1774,143 @@ export function buildCourseSlides(
         isRtl
       ),
     ];
+    s.elements = els;
+    slides.push(s);
+  }
+
+  // 2B. RIGOROUS SCIENTIFIC METHODOLOGY SLIDE
+  if (includeMethodology && blueprint.methodology) {
+    const m = blueprint.methodology;
+    const s = baseSlide(
+      isAr ? 'المنهجية العلمية والإطار الأكاديمي' : 'Scientific Methodology & Pedagogical Design',
+      theme,
+      `${m.framework} — ${m.researchMethod}`,
+      'two_content'
+    );
+    const colW = (W - mx * 2 - 20) / 3;
+    const cards: [string, string][] = [
+      [isAr ? 'الإطار البيداغوجي' : 'Pedagogical Framework', m.framework],
+      [isAr ? 'منهج البحث والتحليل' : 'Research Methodology', m.researchMethod],
+      [isAr ? 'استراتيجية التقويم' : 'Assessment Alignment', m.assessmentStrategy],
+    ];
+    const els: SlideElement[] = [
+      makeTextEl(
+        {
+          x: mx,
+          y: 34,
+          width: W - mx * 2,
+          height: 46,
+          text: isAr ? 'المنهجية العلمية والإطار الأكاديمي' : 'Scientific Methodology & Pedagogical Design',
+          fontFamily: headingFont,
+          fontSize: 28,
+          fontWeight: '700',
+          zIndex: 2,
+        },
+        theme,
+        isRtl
+      ),
+    ];
+    cards.forEach(([title, body], idx) => {
+      const visualIdx = isRtl ? 2 - idx : idx;
+      const cx = mx + visualIdx * (colW + 20);
+      els.push(
+        makeShapeEl({
+          x: cx,
+          y: 106,
+          width: colW,
+          height: 230,
+          shapeKind: 'rounded',
+          fill: cardBg,
+          stroke: cardBorder,
+          strokeWidth: 1,
+          cornerRadius: 18,
+          shadow: true,
+          zIndex: 1,
+        }),
+        makeShapeEl({
+          x: cx,
+          y: 106,
+          width: colW,
+          height: 8,
+          shapeKind: 'rect',
+          fill: theme.accent,
+          zIndex: 2,
+        }),
+        makeTextEl(
+          {
+            x: cx + 18,
+            y: 128,
+            width: colW - 36,
+            height: 30,
+            text: title,
+            fontFamily: headingFont,
+            fontSize: 15,
+            fontWeight: '700',
+            color: theme.accent,
+            zIndex: 3,
+          },
+          theme,
+          isRtl
+        ),
+        makeTextEl(
+          {
+            x: cx + 18,
+            y: 164,
+            width: colW - 36,
+            height: 152,
+            text: body,
+            fontFamily: bodyFont,
+            fontSize: 13,
+            color: theme.primaryText,
+            lineHeight: 1.5,
+            zIndex: 3,
+          },
+          theme,
+          isRtl
+        )
+      );
+    });
+    const bottomText = [
+      m.bloomProgression.length > 0
+        ? `${isAr ? 'تدرج بلوم المعرفي:' : 'Bloom’s Taxonomy:'} ${m.bloomProgression.join(' → ')}`
+        : '',
+      m.prerequisites.length > 0
+        ? `${isAr ? 'المتطلبات القبلية:' : 'Prerequisites:'} ${m.prerequisites.join(' · ')}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    if (bottomText) {
+      els.push(
+        makeShapeEl({
+          x: mx,
+          y: 358,
+          width: W - mx * 2,
+          height: 106,
+          shapeKind: 'rounded',
+          fill: softAccent,
+          cornerRadius: 16,
+          zIndex: 1,
+        }),
+        makeTextEl(
+          {
+            x: mx + 24,
+            y: 376,
+            width: W - mx * 2 - 48,
+            height: 70,
+            text: bottomText,
+            fontFamily: bodyFont,
+            fontSize: 13.5,
+            fontWeight: '600',
+            color: theme.primaryText,
+            lineHeight: 1.65,
+            zIndex: 3,
+          },
+          theme,
+          isRtl
+        )
+      );
+    }
     s.elements = els;
     slides.push(s);
   }
@@ -1784,9 +2330,90 @@ export function buildCourseSlides(
         }
       }
 
+      if (lesson.keyCitation?.trim()) {
+        els.push(
+          makeTextEl(
+            {
+              x: mx,
+              y: H - 34,
+              width: W - mx * 2,
+              height: 22,
+              text: `${isAr ? 'توثيق علمي: ' : 'Citation: '}${lesson.keyCitation.trim()}`,
+              fontFamily: bodyFont,
+              fontSize: 10.5,
+              italic: true,
+              color: theme.secondaryText,
+              lineHeight: 1.2,
+              zIndex: 5,
+            },
+            theme,
+            isRtl
+          )
+        );
+      }
+
       s.elements = els;
       slides.push(s);
     });
+
+    // Scientific Figure / Diagram Slide
+    if (includeFigures && mod.visualFigure) {
+      const figSlide = baseSlide(
+        mod.visualFigure.title,
+        theme,
+        mod.visualFigure.caption || mod.summary,
+        'title_content'
+      );
+      figSlide.elements = [
+        makeTextEl(
+          {
+            x: mx,
+            y: 26,
+            width: W - mx * 2,
+            height: 22,
+            text: `${isAr ? `شكل توضيحي — الوحدة ${mIdx + 1}` : `Scientific Figure — Module ${mIdx + 1}`}`,
+            fontFamily: bodyFont,
+            fontSize: 12,
+            fontWeight: '700',
+            color: theme.accent,
+            zIndex: 2,
+          },
+          theme,
+          isRtl
+        ),
+        makeTextEl(
+          {
+            x: mx,
+            y: 48,
+            width: W - mx * 2,
+            height: 40,
+            text: mod.visualFigure.title,
+            fontFamily: headingFont,
+            fontSize: 24,
+            fontWeight: '700',
+            zIndex: 2,
+          },
+          theme,
+          isRtl
+        ),
+        {
+          id: createId('img'),
+          type: 'image',
+          x: 70,
+          y: 100,
+          width: W - 140,
+          height: 380,
+          rotation: 0,
+          opacity: 1,
+          zIndex: 3,
+          src: figureSpecToDataUrl({ ...mod.visualFigure, isRtl }, theme.accent, dark),
+          alt: mod.visualFigure.title,
+          objectFit: 'contain',
+          borderRadius: 16,
+        },
+      ];
+      slides.push(figSlide);
+    }
 
     // Classroom Activity Slide
     if (includeActivities && mod.activity.trim()) {
@@ -1999,20 +2626,153 @@ export function buildCourseSlides(
     }
   });
 
-  // 6. REFERENCES & SOURCES
-  if (includeReferences && (blueprint.references.length > 0 || blueprint.sources.length > 0)) {
+  // 5B. KEY TERMINOLOGY GLOSSARY SLIDE
+  if (includeGlossary && blueprint.keyTerms && blueprint.keyTerms.length > 0) {
     const s = baseSlide(
-      isAr ? 'المصادر والمراجع المعتمدة' : 'References & Attached Sources',
+      isAr ? 'مسرد المصطلحات العلمية' : 'Key Terminology & Glossary',
+      theme,
+      '',
+      'title_content'
+    );
+    const headers = isAr ? ['المصطلح العلمي', 'التعريف الدقيق'] : ['Term', 'Academic Definition'];
+    const rows = blueprint.keyTerms.slice(0, 7).map((t) => [t.term, t.definition]);
+    const tableEl: TableElement = {
+      id: createId('tbl'),
+      type: 'table',
+      x: mx,
+      y: 104,
+      width: W - mx * 2,
+      height: Math.min(390, 52 + rows.length * 48),
+      rotation: 0,
+      opacity: 1,
+      zIndex: 3,
+      rows: [headers, ...rows],
+      headerRow: true,
+      bandedRows: true,
+      bandedBg: softAccent,
+      headerBg: theme.accent,
+      headerColor: '#FFFFFF',
+      cellBg: cardBg,
+      cellColor: theme.primaryText,
+      borderColor: cardBorder,
+      fontSize: 12.5,
+    };
+    s.elements = [
+      makeTextEl(
+        {
+          x: mx,
+          y: 34,
+          width: W - mx * 2,
+          height: 46,
+          text: isAr ? 'مسرد المصطلحات العلمية الأساسية' : 'Key Terminology & Glossary',
+          fontFamily: headingFont,
+          fontSize: 28,
+          fontWeight: '700',
+          zIndex: 2,
+        },
+        theme,
+        isRtl
+      ),
+      tableEl,
+    ];
+    slides.push(s);
+  }
+
+  // 5C. NOTEBOOKLM STUDY GUIDE & FAQ SLIDE
+  if (includeStudyGuide && blueprint.studyGuide && blueprint.studyGuide.faqs.length > 0) {
+    const sg = blueprint.studyGuide;
+    const s = baseSlide(
+      isAr ? 'ملخص المراجعة والأسئلة الشائعة' : 'Study Guide Briefing & FAQs',
+      theme,
+      sg.executiveSummary,
+      'title_content'
+    );
+    const els: SlideElement[] = [
+      makeTextEl(
+        {
+          x: mx,
+          y: 32,
+          width: W - mx * 2,
+          height: 44,
+          text: isAr ? 'دليل المراجعة السريع والأسئلة الجوهرية' : 'Study Guide Briefing & Core FAQs',
+          fontFamily: headingFont,
+          fontSize: 26,
+          fontWeight: '700',
+          zIndex: 2,
+        },
+        theme,
+        isRtl
+      ),
+    ];
+    sg.faqs.slice(0, 3).forEach((faq, idx) => {
+      const cy = 96 + idx * 124;
+      els.push(
+        makeShapeEl({
+          x: mx,
+          y: cy,
+          width: W - mx * 2,
+          height: 110,
+          shapeKind: 'rounded',
+          fill: cardBg,
+          stroke: cardBorder,
+          strokeWidth: 1,
+          cornerRadius: 16,
+          shadow: true,
+          zIndex: 1,
+        }),
+        makeTextEl(
+          {
+            x: mx + 22,
+            y: cy + 12,
+            width: W - mx * 2 - 44,
+            height: 28,
+            text: faq.question,
+            fontFamily: headingFont,
+            fontSize: 14,
+            fontWeight: '700',
+            color: theme.accent,
+            zIndex: 3,
+          },
+          theme,
+          isRtl
+        ),
+        makeTextEl(
+          {
+            x: mx + 22,
+            y: cy + 44,
+            width: W - mx * 2 - 44,
+            height: 56,
+            text: faq.answer,
+            fontFamily: bodyFont,
+            fontSize: 12.5,
+            color: theme.primaryText,
+            lineHeight: 1.45,
+            zIndex: 3,
+          },
+          theme,
+          isRtl
+        )
+      );
+    });
+    s.elements = els;
+    slides.push(s);
+  }
+
+  // 6. REFERENCES & SOURCES
+  if (includeReferences && (blueprint.references.length > 0 || blueprint.sources.length > 0 || (blueprint.groundedSources && blueprint.groundedSources.length > 0))) {
+    const s = baseSlide(
+      isAr ? 'المصادر والمراجع العلمية المعتمدة' : 'Academic References & Verified Sources',
       theme,
       '',
       'title_content'
     );
     const refItems = Array.from(
       new Set([
-        ...blueprint.sources.map((src) => `${src.title}${src.location ? ` (${src.location})` : ''}`),
         ...blueprint.references,
+        ...(blueprint.groundedSources ?? []).map((g) => `${g.title} — ${g.url}`),
+        ...blueprint.sources.map((src) => `${src.title}${src.location ? ` (${src.location})` : ''}`),
       ])
-    ).slice(0, 10);
+    ).slice(0, 12);
 
     s.elements = [
       makeTextEl(

@@ -9,8 +9,26 @@ import { Router, Request, Response } from 'express';
 import { analyzeStatisticalSeries, ComputedSlideStatistics } from './stats';
 
 const router = Router();
-const PRIMARY_MODEL = 'gemini-4-hydrogen';
-const FALLBACK_MODEL = 'gemini-3.1-flash-lite';
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const HELIUM_4_MODEL = 'gemini-4-helium';
+const LITE_31_MODEL = 'gemini-3.1-flash-lite';
+const FALLBACK_MODEL = 'gemini-helium';
+const FLASH_35_MODEL = 'gemini-3.5-flash';
+const FLASH_38_MODEL = 'gemini-3.8-flash';
+const DEEP_MODEL = 'gemini-4-hydrogen';
+const GEMMA_4_31B_MODEL = 'gemma-4-31b-it';
+const GEMMA_4_26B_MODEL = 'gemma-4-26b-a4b-it';
+const FREE_MODEL_CHAIN = [
+  PRIMARY_MODEL,
+  HELIUM_4_MODEL,
+  LITE_31_MODEL,
+  FALLBACK_MODEL,
+  FLASH_35_MODEL,
+  FLASH_38_MODEL,
+  GEMMA_4_31B_MODEL,
+  GEMMA_4_26B_MODEL,
+  DEEP_MODEL,
+];
 export const MAX_AI_SLIDES = 35;
 
 export function clampSlideCount(raw: unknown, fallback: number, min = 1, max = MAX_AI_SLIDES): number {
@@ -142,6 +160,26 @@ function getAiClient(): GoogleGenAI | null {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      timeout: 42_000,
+      retryOptions: { attempts: 1 },
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function getBetaAiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      timeout: 42_000,
+      retryOptions: { attempts: 1 },
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -154,11 +192,18 @@ function isTransientError(err: unknown): boolean {
   const lower = raw.toLowerCase();
   return (
     lower.includes('503') ||
+    lower.includes('504') ||
     lower.includes('unavailable') ||
     lower.includes('high demand') ||
     lower.includes('overloaded') ||
     lower.includes('429') ||
+    lower.includes('404') ||
+    lower.includes('not found') ||
     lower.includes('resource_exhausted') ||
+    lower.includes('deadline_exceeded') ||
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('aborted') ||
     lower.includes('econnreset') ||
     lower.includes('etimedout') ||
     lower.includes('fetch failed')
@@ -225,51 +270,88 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const PRIMARY_COOLDOWN_MS = 120_000;
+const aiModelCooldowns = new Map<string, number>();
+
+function withAiTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  if (timeoutMs <= 0) {
+    return Promise.reject(new Error(`${label} deadline exceeded (504 timeout).`));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s (504 timeout).`));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 async function generateContentResilient(
   ai: GoogleGenAI,
   request: Omit<GenerateContentParameters, 'model'>,
   options?: { allowFallback?: boolean }
 ): Promise<{ response: GenerateContentResponse; modelUsed: string }> {
-  const backoffMs = [700, 1500, 2600];
+  const deadline = Date.now() + 85_000;
   let lastErr: unknown;
 
-  for (let attempt = 0; attempt < backoffMs.length; attempt++) {
+  const baseChain = options?.allowFallback === false ? [PRIMARY_MODEL] : FREE_MODEL_CHAIN;
+  const now = Date.now();
+  const healthy = baseChain.filter((m) => now >= (aiModelCooldowns.get(m) ?? 0));
+  const candidates =
+    healthy.length > 0 ? [...healthy, ...baseChain.filter((m) => now < (aiModelCooldowns.get(m) ?? 0))] : baseChain;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const modelId = candidates[i];
+    const remaining = deadline - Date.now();
+    if (i > 0 && remaining < 6_000) break;
+
+    const isGemma = modelId === GEMMA_4_31B_MODEL || modelId === GEMMA_4_26B_MODEL;
+    const isLast = i === candidates.length - 1;
+    const minSlice = isGemma ? 18_000 : 12_000;
+    const attemptTimeout = isLast
+      ? Math.max(remaining, 14_000)
+      : Math.min(isGemma ? 24_000 : 18_000, Math.max(remaining - 4_000, minSlice));
+
+    const cfg = request.config ? { ...request.config } : {};
+    if (isGemma) {
+      delete cfg.thinkingConfig;
+    } else {
+      cfg.thinkingConfig = {
+        ...(cfg.thinkingConfig ?? {}),
+        thinkingLevel: modelId === DEEP_MODEL ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL,
+      };
+    }
+    cfg.abortSignal = cfg.abortSignal ?? AbortSignal.timeout(attemptTimeout);
+
+    const clientToUse = isGemma ? getBetaAiClient() ?? ai : ai;
+
     try {
-      const response = await ai.models.generateContent({
-        ...request,
-        model: PRIMARY_MODEL,
-      });
-      return { response, modelUsed: PRIMARY_MODEL };
+      const response = await withAiTimeout(
+        clientToUse.models.generateContent({
+          ...request,
+          config: cfg,
+          model: modelId,
+        }),
+        attemptTimeout,
+        modelId
+      );
+      return { response, modelUsed: modelId };
     } catch (err) {
       lastErr = err;
       if (!isTransientError(err)) {
         throw err;
       }
-      if (attempt < backoffMs.length - 1) {
-        await sleep(backoffMs[attempt] + Math.round(Math.random() * 250));
-      }
-    }
-  }
-
-  if (options?.allowFallback !== false) {
-    const cfg = request.config ? { ...request.config } : undefined;
-    if (cfg?.thinkingConfig?.thinkingLevel === ThinkingLevel.XHIGH) {
-      cfg.thinkingConfig = { ...cfg.thinkingConfig, thinkingLevel: ThinkingLevel.HIGH };
-    }
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          ...request,
-          config: cfg,
-          model: FALLBACK_MODEL,
-        });
-        return { response, modelUsed: FALLBACK_MODEL };
-      } catch (err) {
-        lastErr = err;
-        if (!isTransientError(err) || attempt === 1) {
-          throw err;
-        }
-        await sleep(900);
+      aiModelCooldowns.set(modelId, Date.now() + PRIMARY_COOLDOWN_MS);
+      if (!isLast) {
+        await sleep(200);
       }
     }
   }

@@ -12,6 +12,7 @@ import {
   ArrowLeftRight,
   Award,
   BarChart3,
+  Blocks,
   Bold,
   BookOpen,
   Box,
@@ -27,6 +28,7 @@ import {
   Command,
   Contrast,
   Copy,
+  Cpu,
   Disc,
   Download,
   Eraser,
@@ -66,6 +68,7 @@ import {
   MoveVertical,
   Music,
   Network,
+  Newspaper,
   PaintBucket,
   Paintbrush,
   Palette,
@@ -108,6 +111,7 @@ import {
   Upload,
   Video,
   Volume2,
+  Youtube,
   Zap,
   ZoomIn,
 } from 'lucide-react';
@@ -162,6 +166,18 @@ import { EQUATION_PRESETS, formatLatexToUnicode } from '../core/mathRenderer';
 import { DEFAULT_DRAW_PENS, DrawPenPreset } from '../core/drawEngine';
 import { ADDIN_CATALOG, AddinId, ShowmasterConfig } from '../core/addinsEngine';
 import { mergeSlideshowSettings } from '../core/slideshowEngine';
+import {
+  buildThemeFromHuashuStyle,
+  HUASHU_ART_STYLES,
+} from '../core/huashuArtEngine';
+import {
+  buildThemeFromDrawingStyle,
+  PROCEDURAL_DRAWING_STYLES,
+} from '../core/proceduralDrawingEngine';
+import {
+  buildThemeFromExplainerChannel,
+  EXPLAINER_CHANNEL_STYLES,
+} from '../core/explainerVideoEngine';
 import { THEMES } from '../core/templates';
 import {
   DECK_MACROS,
@@ -255,6 +271,16 @@ interface TopMenuAndRibbonProps {
   onOpenMindMapStudio: () => void;
   onOpenEquationLibrary: () => void;
   onOpenCourseStudio: () => void;
+  onOpenOmniCourseStudio: () => void;
+  onOpenGraphicStoryStudio: () => void;
+  onOpenStickmanMotionStudio: () => void;
+  onOpenStickman3DStudio: () => void;
+  onOpenPixar2DStudio: () => void;
+  onOpenGhibliStudio: () => void;
+  onOpenLegoStudio: () => void;
+  onOpenOpusStudio: () => void;
+  onOpenJournalistStudio: () => void;
+  onOpenYoutubeStylesStudio: () => void;
   onExportHtmlDeck: () => void;
   onToggleRibbon: () => void;
   onToggleGrid: () => void;
@@ -283,6 +309,7 @@ interface TopMenuAndRibbonProps {
   onInsertSticker: (sticker: CanvaSticker) => void;
   onInsertStockPhotoUrl: (src: string, title: string) => void;
   onInsertPhotoAlbum: (files: FileList) => void;
+  onOpenCanvaPhotos?: () => void;
   onInsertSlideScreenshot: () => void;
   onInsertSlideZoom: (targetSlideId: string) => void;
   onInsertSummaryZoom: () => void;
@@ -454,6 +481,9 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
     | 'design_themes'
     | 'design_variants'
     | 'design_colors'
+    | 'design_huashu'
+    | 'design_drawing'
+    | 'design_explainer'
     | 'design_fonts'
     | 'design_effects'
     | 'design_bg'
@@ -647,7 +677,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
             </button>
 
             {openMenu === 'studio_tools' && (
-              <div className="absolute right-0 top-10 w-64 rounded-2xl bg-white dark:bg-slate-900 elevation-float border border-slate-200 dark:border-slate-800 p-1.5 z-50 text-xs space-y-0.5">
+              <div className="absolute right-0 top-10 w-72 max-h-[calc(100vh-80px)] overflow-y-auto overscroll-contain rounded-2xl bg-white dark:bg-slate-900 elevation-float border border-slate-200 dark:border-slate-800 p-1.5 z-50 text-xs space-y-0.5">
                 <button
                   onClick={() => {
                     setOpenMenu(null);
@@ -749,7 +779,137 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                   <GraduationCap className="w-4 h-4 text-[#0b57d0] shrink-0" />
                   <div>
                     <div className="font-medium">Course &amp; Curriculum Studio</div>
-                    <div className="text-[10px] text-slate-500">Full courses: AI, files, YouTube &amp; web</div>
+                    <div className="text-[10px] text-slate-500">Build from uploaded/external sources only</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenOmniCourseStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div>
+                    <div className="font-medium">OmniCourse Studio (New)</div>
+                    <div className="text-[10px] text-slate-500">External sources, AI sources, or scratch</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenGraphicStoryStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <BookOpen className="w-4 h-4 text-[#0b57d0] shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">Graphic Story Studio</div>
+                    <div className="text-[10px] text-slate-500">ستوديو القصص المصورة · files, video, YouTube, AI, scratch</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenStickmanMotionStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Film className="w-4 h-4 text-rose-600 shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">Stickman Motion Studio</div>
+                    <div className="text-[10px] text-slate-500">ستوديو ستيك مان والموشن غرافيك · shots, chroma &amp; MP4 video</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenPixar2DStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Palette className="w-4 h-4 text-orange-600 shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">Pixar 2D Studio (ستوديو بيكسار 2D)</div>
+                    <div className="text-[10px] text-slate-500">ستوديو بيكسار 2D الكامل · بدون 3D · شخصيات وخلفيات غواش وفيديو</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenGhibliStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Paintbrush className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">Studio Ghibli 2D (ستوديو جيبلي)</div>
+                    <div className="text-[10px] text-slate-500">ستوديو جيبلي الكامل · أنمي مرسوم يدوياً وخلفيات مائية</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenOpusStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Cpu className="w-4 h-4 text-[#D97757] shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">Claude Opus Studio (ستوديو كلود أوبوس)</div>
+                    <div className="text-[10px] text-slate-500">فيديوهات موشن غرافيك بأسلوب Claude Opus · كود، معماريات ومعادلات</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenStickman3DStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Box className="w-4 h-4 text-violet-600 shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">Stickman 3D Studio (ستيك مان 3D)</div>
+                    <div className="text-[10px] text-slate-500">ستيك مان ثلاثي الأبعاد لامع بمفاصل معدنية وهالات ومؤثرات</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenLegoStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Blocks className="w-4 h-4 text-rose-600 shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">LEGO Studio (ستوديو ليغو)</div>
+                    <div className="text-[10px] text-slate-500">عالم مكعبات ABS لامع وشخصيات ميني فيغر وفيزياء مكعبات</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenJournalistStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Newspaper className="w-4 h-4 text-red-600 shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">Journalist News Studio (ستوديو الصحفي)</div>
+                    <div className="text-[10px] text-slate-500">نشرة أخبار · مراسل ميداني · حوار صحفي · مؤتمر صحفي · خبر عاجل</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => {
+                    setOpenMenu(null);
+                    props.onOpenYoutubeStylesStudio();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#f2f0f0] dark:hover:bg-slate-800 text-left text-slate-900 dark:text-slate-100"
+                >
+                  <Youtube className="w-4 h-4 text-sky-600 shrink-0" />
+                  <div>
+                    <div className="font-medium whitespace-nowrap">YouTube 5 Styles Studio (ستوديو ستايلات يوتيوب)</div>
+                    <div className="text-[10px] text-slate-500">موشن كولاج · دودل · كوميكس متحركة · تايبوجرافي حركي · افتتاحية 3D</div>
                   </div>
                 </button>
                 <button
@@ -2068,6 +2228,17 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                   >
                     <Camera className="w-3.5 h-3.5" /> Insert Slide Snapshot Card
                   </button>
+                  {props.onOpenCanvaPhotos && (
+                    <button
+                      onClick={() => {
+                        props.onOpenCanvaPhotos?.();
+                        setOpenMenu(null);
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-sky-600 to-emerald-600 hover:opacity-95 text-white text-[11px] font-bold"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> توليد بالذكاء أو جلب من النت (AI & Web)
+                    </button>
+                  )}
                   <div className="text-[10px] font-semibold uppercase text-[#737373] pt-1">
                     Stock Images
                   </div>
@@ -3110,6 +3281,137 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
                       </span>
                       <span className="flex items-center gap-0.5 shrink-0">
                         {[scheme.background, scheme.surface, scheme.accent, scheme.chartPalette[1]].map((c, i) => (
+                          <span
+                            key={i}
+                            className="w-3 h-3 rounded-sm ring-1 ring-black/10"
+                            style={{ backgroundColor: c }}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button
+                onClick={() => setOpenMenu((m) => (m === 'design_huashu' ? null : 'design_huashu'))}
+                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800/60 font-medium whitespace-nowrap transition-colors"
+                title="Huashu Art Motion Themes"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <span>Huashu Art</span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+              {openMenu === 'design_huashu' && (
+                <div className="fixed mt-1.5 w-72 max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 space-y-1">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    Huashu Art Motion Themes
+                  </div>
+                  {HUASHU_ART_STYLES.filter((st) => st.id !== 'none').map((st) => (
+                    <button
+                      key={st.id}
+                      onClick={() => {
+                        props.onApplyTheme(buildThemeFromHuashuStyle(st.id));
+                        setOpenMenu(null);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+                    >
+                      <span className="text-[11px] font-medium text-[#1f1f1f] dark:text-slate-100 truncate">
+                        {st.labelEn}
+                      </span>
+                      <span className="flex items-center gap-0.5 shrink-0">
+                        {[
+                          st.palette.background,
+                          st.palette.surface,
+                          st.palette.accent,
+                          st.palette.secondaryAccent,
+                        ].map((c, i) => (
+                          <span
+                            key={i}
+                            className="w-3 h-3 rounded-sm ring-1 ring-black/10"
+                            style={{ backgroundColor: c }}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button
+                onClick={() => setOpenMenu((m) => (m === 'design_drawing' ? null : 'design_drawing'))}
+                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-200 dark:border-teal-800/60 font-medium whitespace-nowrap transition-colors"
+                title="Procedural Drawing Art Themes"
+              >
+                <Paintbrush className="w-3.5 h-3.5 text-teal-600" />
+                <span>Draw Art</span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+              {openMenu === 'design_drawing' && (
+                <div className="fixed mt-1.5 w-72 max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 space-y-1">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                    Procedural Drawing Themes
+                  </div>
+                  {PROCEDURAL_DRAWING_STYLES.filter((ds) => ds.id !== 'none').map((ds) => (
+                    <button
+                      key={ds.id}
+                      onClick={() => {
+                        props.onApplyTheme(buildThemeFromDrawingStyle(ds.id));
+                        setOpenMenu(null);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+                    >
+                      <span className="text-[11px] font-medium text-[#1f1f1f] dark:text-slate-100 truncate">
+                        {ds.labelEn}
+                      </span>
+                      <span className="flex items-center gap-0.5 shrink-0">
+                        {[ds.bg, ds.surface, ds.accent, ds.secondaryAccent].map((c, i) => (
+                          <span
+                            key={i}
+                            className="w-3 h-3 rounded-sm ring-1 ring-black/10"
+                            style={{ backgroundColor: c }}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button
+                onClick={() => setOpenMenu((m) => (m === 'design_explainer' ? null : 'design_explainer'))}
+                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-800/60 font-medium whitespace-nowrap transition-colors"
+                title="Explainer Video Channel Themes"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Explainer</span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+              {openMenu === 'design_explainer' && (
+                <div className="fixed mt-1.5 w-72 max-h-80 overflow-y-auto rounded-[24px] bg-white dark:bg-slate-900 elevation-pill p-2.5 z-50 space-y-1">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                    Explainer Channel Themes
+                  </div>
+                  {EXPLAINER_CHANNEL_STYLES.filter((ch) => ch.id !== 'none').map((ch) => (
+                    <button
+                      key={ch.id}
+                      onClick={() => {
+                        props.onApplyTheme(buildThemeFromExplainerChannel(ch.id));
+                        setOpenMenu(null);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-full hover:bg-[#f2f0f0] dark:hover:bg-slate-800 transition-colors"
+                    >
+                      <span className="text-[11px] font-medium text-[#1f1f1f] dark:text-slate-100 truncate">
+                        {ch.labelEn}
+                      </span>
+                      <span className="flex items-center gap-0.5 shrink-0">
+                        {[ch.bgStart, ch.surface, ch.accent, ch.secondaryAccent].map((c, i) => (
                           <span
                             key={i}
                             className="w-3 h-3 rounded-sm ring-1 ring-black/10"
@@ -4954,7 +5256,7 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
         {activeTab === 'export' && (
           <>
             <RibbonBtn icon={<FilePlus2 className="w-3.5 h-3.5" />} label="New Blank" onClick={props.onNewPresentation} />
-            <RibbonBtn icon={<FolderOpen className="w-3.5 h-3.5" />} label="Recent (SQLite)" onClick={props.onOpenProjectsModal} />
+            <RibbonBtn icon={<FolderOpen className="w-3.5 h-3.5" />} label="Saved Projects" onClick={props.onOpenProjectsModal} />
             <Divider />
             <label className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-white dark:bg-slate-800 hover:bg-[#f2f0f0] dark:hover:bg-slate-700 elevation-card cursor-pointer whitespace-nowrap shrink-0 font-medium text-[#1f1f1f] dark:text-slate-200 transition-colors">
               <Upload className="w-3.5 h-3.5" /> Import PPTX
@@ -4993,8 +5295,18 @@ export const TopMenuAndRibbon: React.FC<TopMenuAndRibbonProps> = (props) => {
           <>
             <RibbonBtn icon={<Sparkles className="w-3.5 h-3.5" />} label="Toggle AI Studio Drawer" onClick={props.onToggleAiDrawer} />
             <RibbonBtn icon={<GraduationCap className="w-3.5 h-3.5 text-[#0b57d0]" />} label="Course Studio" onClick={props.onOpenCourseStudio} />
+            <RibbonBtn icon={<Sparkles className="w-3.5 h-3.5 text-emerald-600" />} label="OmniCourse Studio" onClick={props.onOpenOmniCourseStudio} />
+            <RibbonBtn icon={<BookOpen className="w-3.5 h-3.5 text-[#0b57d0]" />} label="Graphic Story Studio" onClick={props.onOpenGraphicStoryStudio} />
+            <RibbonBtn icon={<Film className="w-3.5 h-3.5 text-rose-600" />} label="Stickman Motion Studio" onClick={props.onOpenStickmanMotionStudio} />
+            <RibbonBtn icon={<Box className="w-3.5 h-3.5 text-violet-600" />} label="Stickman 3D Studio" onClick={props.onOpenStickman3DStudio} />
+            <RibbonBtn icon={<Palette className="w-3.5 h-3.5 text-orange-600" />} label="Pixar 2D Studio" onClick={props.onOpenPixar2DStudio} />
+            <RibbonBtn icon={<Paintbrush className="w-3.5 h-3.5 text-emerald-600" />} label="Ghibli 2D Studio" onClick={props.onOpenGhibliStudio} />
+            <RibbonBtn icon={<Blocks className="w-3.5 h-3.5 text-rose-600" />} label="LEGO Studio" onClick={props.onOpenLegoStudio} />
+            <RibbonBtn icon={<Cpu className="w-3.5 h-3.5 text-[#D97757]" />} label="Claude Opus Video" onClick={props.onOpenOpusStudio} />
+            <RibbonBtn icon={<Newspaper className="w-3.5 h-3.5 text-red-600" />} label="ستوديو الصحفي · News" onClick={props.onOpenJournalistStudio} />
+            <RibbonBtn icon={<Youtube className="w-3.5 h-3.5 text-sky-600" />} label="ستوديو ستايلات يوتيوب · 5 Styles" onClick={props.onOpenYoutubeStylesStudio} />
             <span className="text-[#444746] dark:text-slate-400 whitespace-nowrap">
-              Build full courses (Elementary to University) from AI, files, video, YouTube &amp; web sources.
+              Build YouTube 5-style faceless videos, newsrooms, courses, graphic stories, Claude Opus, Stickman 3D, LEGO, Pixar 2D, Ghibli 2D &amp; stickman videos.
             </span>
           </>
         )}

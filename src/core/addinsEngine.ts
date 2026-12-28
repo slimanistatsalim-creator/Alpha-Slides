@@ -1,4 +1,24 @@
 import { CANVA_STOCK_PHOTOS } from './canvaCatalog';
+import {
+  buildPollFromConfig,
+  createPollConfig,
+  PollConfig,
+} from './pollEngine';
+import {
+  buildProjectPlanFromConfig,
+  createProjectPlanConfig,
+  ProjectPlanConfig,
+} from './projectPlanEngine';
+import {
+  buildStrategyMatrixFromConfig,
+  createStrategyConfig,
+  StrategyConfig,
+} from './strategyMatrixEngine';
+import {
+  buildStatModelFromConfig,
+  createStatModelConfig,
+  StatModelConfig,
+} from './statModelEngine';
 import { nextId } from './templates';
 import {
   ChartElement,
@@ -147,11 +167,11 @@ export const ADDIN_CATALOG: AddinDefinition[] = [
     shortLabel: 'Project Plan',
     editionBadge: 'PRO',
     publisher: 'Roadmap Labs',
-    rating: '4.8',
+    rating: '4.9',
     category: 'Productivity & Roadmaps',
     description:
-      'Insert executive project milestone tables, delivery phases, owner assignments, and RAG status trackers calibrated cleanly to slide dimensions.',
-    highlights: ['Milestone Roadmap', 'Owner & Status Grid', 'Instant Slide Fit'],
+      'Choose from 12 Gantt chart, OKR swimlane, KPI hybrid & milestone table templates with full control over timelines, progress, colors, RTL, and tasks.',
+    highlights: ['12 Gantt Templates', 'Full Property Controls', 'Arabic RTL & Milestones'],
     accentColor: '#0B57D0',
     defaultInstalled: true,
   },
@@ -174,11 +194,11 @@ export const ADDIN_CATALOG: AddinDefinition[] = [
     shortLabel: 'Live Poll',
     editionBadge: 'INTERACTIVE',
     publisher: 'PulseDeck Tools',
-    rating: '4.7',
+    rating: '4.9',
     category: 'Audience Engagement',
     description:
-      'Drop ready-to-present live poll prompt cards paired with editable voting bar charts for workshops, town halls, and lectures.',
-    highlights: ['Voting Prompt Card', 'Live Bar Results Chart', 'Q&A Callout'],
+      'Choose from 12 live poll, smooth audience curves, dual comparisons, bell distributions & Q&A boards with full curve, color, RTL & option controls.',
+    highlights: ['12 Poll & Curve Templates', 'Smooth Curves & Multi-Series', 'Full Property Studio'],
     accentColor: '#7C3AED',
   },
   {
@@ -190,21 +210,21 @@ export const ADDIN_CATALOG: AddinDefinition[] = [
     rating: '4.9',
     category: 'Visuals & Diagrams',
     description:
-      'Build instant 2x2 SWOT analysis quadrants and consulting framework layouts using crisp color-coded cards.',
-    highlights: ['2x2 SWOT Quadrants', 'Theme-Aware Colors', 'Editable Labels'],
+      'Choose from 14 consulting frameworks (SWOT, TOWS, BCG, Ansoff, PESTEL, Porter 5 Forces, Blue Ocean ERRC, Eisenhower & Arabic RTL) with 5 layouts and full property controls.',
+    highlights: ['14 Consulting Models', '5 Matrix Layouts & Hub', 'RTL & Full Customization'],
     accentColor: '#0284C7',
   },
   {
     id: 'math_data_pro',
     name: 'LaTeX & Stat Model Pro',
     shortLabel: 'Stat Models',
-    editionBadge: 'STEM',
+    editionBadge: 'STUDIO',
     publisher: 'QuantDeck Research',
-    rating: '4.8',
+    rating: '4.9',
     category: 'STEM & Analytics',
     description:
-      'Insert publication-ready statistical model blocks combining LaTeX equations, parameter interpretation cards, and regression summaries.',
-    highlights: ['OLS & ANOVA Formulas', 'Model Summary Card', 'Academic Ready'],
+      'Choose from 13 quantitative, statistical, AI/ML & Arabic RTL models (OLS, ANOVA, Sigmoid, Gaussian, Bayes, Attention, CAPM) with 4 layouts, curves, parameter tables & live LaTeX property controls.',
+    highlights: ['13 Stat & LaTeX Models', 'Curves, Tables & Derivations', 'Live Symbol Studio'],
     accentColor: '#4F46E5',
   },
   {
@@ -1129,47 +1149,11 @@ export function buildShowmasterCountdownElements(
 export function buildProjectPlanElements(
   theme: ThemeSpec,
   dims: SlideDimensions,
-  baseZ: number
+  baseZ: number,
+  config?: ProjectPlanConfig
 ): SlideElement[] {
-  const w = dims.width;
-  const tableEl: TableElement = {
-    id: nextId('tbl'),
-    type: 'table',
-    x: 64,
-    y: 120,
-    width: w - 128,
-    height: 300,
-    rotation: 0,
-    opacity: 1,
-    zIndex: baseZ + 2,
-    rows: [
-      ['Workstream / Milestone', 'Owner', 'Target Window', 'Progress', 'Status'],
-      ['01 · Discovery & Spec', 'Product & Architecture', 'Weeks 1 – 2', '100%', 'Complete'],
-      ['02 · Core Engine & API', 'Platform Engineering', 'Weeks 3 – 5', '85%', 'On Track'],
-      ['03 · UI Polish & Add-ins', 'Design Systems', 'Weeks 6 – 7', '60%', 'In Review'],
-      ['04 · Launch & Readiness', 'GTM & Operations', 'Week 8', '25%', 'Scheduled'],
-    ],
-    headerRow: true,
-    bandedRows: true,
-    bandedBg: '#F1F5F9',
-    headerBg: theme.accent,
-    headerColor: '#FFFFFF',
-    cellBg: '#FFFFFF',
-    cellColor: '#0F172A',
-    borderColor: '#CBD5E1',
-    fontSize: 14,
-  };
-
-  return [
-    makeText(64, 52, w - 128, 48, 'Project Plan & Delivery Milestones', {
-      fontFamily: theme.headingFont,
-      fontSize: 28,
-      fontWeight: '700',
-      color: theme.primaryText,
-      zIndex: baseZ + 1,
-    }),
-    tableEl,
-  ];
+  const effectiveConfig = config ?? createProjectPlanConfig('milestone_rag_executive');
+  return buildProjectPlanFromConfig(effectiveConfig, theme, dims, baseZ);
 }
 
 export function buildQrBridgeElements(
@@ -1249,164 +1233,34 @@ export function buildLivePollElements(
   question: string,
   theme: ThemeSpec,
   dims: SlideDimensions,
-  baseZ: number
+  baseZ: number,
+  config?: PollConfig
 ): SlideElement[] {
-  const chart: ChartElement = {
-    id: nextId('chart'),
-    type: 'chart',
-    chartType: 'bar',
-    x: 72,
-    y: 130,
-    width: dims.width - 144,
-    height: 310,
-    rotation: 0,
-    opacity: 1,
-    zIndex: baseZ + 2,
-    title: question || 'Live Audience Poll Results (%)',
-    labels: ['Option A · AI Speed', 'Option B · Visual Craft', 'Option C · Data Charts', 'Option D · Exports'],
-    series: [{ name: 'Audience Votes (%)', color: theme.accent, values: [42, 28, 19, 11] }],
-    showLegend: false,
-    showGrid: true,
-    backgroundColor: '#FFFFFF',
-    textColor: '#0F172A',
-  };
-
-  return [
-    makeShape(72, 54, 150, 30, {
-      shapeKind: 'pill',
-      fill: '#7C3AED',
-      label: 'LIVE AUDIENCE POLL',
-      labelColor: '#FFFFFF',
-      labelSize: 11,
-      zIndex: baseZ + 1,
-    }),
-    makeText(234, 48, dims.width - 306, 46, question || 'Which capability drives your workflow?', {
-      fontFamily: theme.headingFont,
-      fontSize: 22,
-      fontWeight: '700',
-      color: theme.primaryText,
-      zIndex: baseZ + 1,
-    }),
-    chart,
-  ];
+  const effectiveConfig = config ?? createPollConfig('vertical_quiz_bars');
+  if (!config && question) {
+    effectiveConfig.question = question;
+  }
+  return buildPollFromConfig(effectiveConfig, theme, dims, baseZ);
 }
 
 export function buildSwotMatrixElements(
   theme: ThemeSpec,
   dims: SlideDimensions,
-  baseZ: number
+  baseZ: number,
+  config?: StrategyConfig
 ): SlideElement[] {
-  const gap = 16;
-  const startX = 64;
-  const startY = 104;
-  const boxW = Math.round((dims.width - startX * 2 - gap) / 2);
-  const boxH = Math.round((dims.height - startY - 54 - gap) / 2);
-
-  const cards = [
-    { title: 'STRENGTHS', body: '• Differentiated IP & speed\n• High customer retention', fill: '#ECFDF5', stroke: '#10B981', text: '#065F46' },
-    { title: 'WEAKNESSES', body: '• Onboarding time for teams\n• Legacy data migration', fill: '#FEF2F2', stroke: '#EF4444', text: '#991B1B' },
-    { title: 'OPPORTUNITIES', body: '• Enterprise AI workflows\n• Regional RTL expansion', fill: '#EFF6FF', stroke: '#3B82F6', text: '#1E40AF' },
-    { title: 'THREATS', body: '• Commoditized templates\n• Shifting compliance rules', fill: '#FFFBEB', stroke: '#F59E0B', text: '#92400E' },
-  ];
-
-  const out: SlideElement[] = [
-    makeText(startX, 42, dims.width - startX * 2, 44, 'Strategic SWOT Analysis Matrix', {
-      fontFamily: theme.headingFont,
-      fontSize: 26,
-      fontWeight: '700',
-      color: theme.primaryText,
-      zIndex: baseZ + 1,
-    }),
-  ];
-
-  cards.forEach((c, idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const x = startX + col * (boxW + gap);
-    const y = startY + row * (boxH + gap);
-    out.push(
-      makeShape(x, y, boxW, boxH, {
-        shapeKind: 'rounded',
-        fill: c.fill,
-        stroke: c.stroke,
-        strokeWidth: 2,
-        cornerRadius: 14,
-        zIndex: baseZ + 2,
-      }),
-      makeText(x + 16, y + 12, boxW - 32, 28, c.title, {
-        fontFamily: theme.headingFont,
-        fontSize: 15,
-        fontWeight: '700',
-        color: c.text,
-        zIndex: baseZ + 3,
-      }),
-      makeText(x + 16, y + 46, boxW - 32, boxH - 58, c.body, {
-        fontFamily: theme.bodyFont,
-        fontSize: 14,
-        fontWeight: '400',
-        color: '#1E293B',
-        lineHeight: 1.45,
-        zIndex: baseZ + 3,
-      })
-    );
-  });
-  return out;
+  const effectiveConfig = config ?? createStrategyConfig('swot_classic');
+  return buildStrategyMatrixFromConfig(effectiveConfig, theme, dims, baseZ);
 }
 
 export function buildStatFormulaCardElements(
   theme: ThemeSpec,
   dims: SlideDimensions,
-  baseZ: number
+  baseZ: number,
+  config?: StatModelConfig
 ): SlideElement[] {
-  const eq: EquationElement = {
-    id: nextId('eq'),
-    type: 'equation',
-    x: 110,
-    y: 170,
-    width: dims.width - 220,
-    height: 92,
-    rotation: 0,
-    opacity: 1,
-    zIndex: baseZ + 2,
-    latex: '\\hat{\\beta} = (X^T X)^{-1} X^T y',
-    fontSize: 30,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  };
-  return [
-    makeShape(88, 120, dims.width - 176, 220, {
-      shapeKind: 'rounded',
-      fill: '#FFFFFF',
-      stroke: '#4F46E5',
-      strokeWidth: 2,
-      cornerRadius: 18,
-      shadow: true,
-      zIndex: baseZ + 1,
-    }),
-    makeText(110, 134, dims.width - 220, 28, 'ORDINARY LEAST SQUARES ESTIMATOR (OLS)', {
-      fontFamily: theme.bodyFont,
-      fontSize: 12,
-      fontWeight: '700',
-      color: '#4F46E5',
-      zIndex: baseZ + 2,
-    }),
-    eq,
-    makeText(
-      110,
-      274,
-      dims.width - 220,
-      46,
-      'Minimizes sum of squared residuals under Gauss-Markov assumptions (BLUE).',
-      {
-        fontFamily: theme.bodyFont,
-        fontSize: 14,
-        fontWeight: '400',
-        color: '#475569',
-        align: 'center',
-        zIndex: baseZ + 2,
-      }
-    ),
-  ];
+  const effectiveConfig = config ?? createStatModelConfig('ols_regression');
+  return buildStatModelFromConfig(effectiveConfig, theme, dims, baseZ);
 }
 
 export function buildWatermarkBadgeElement(

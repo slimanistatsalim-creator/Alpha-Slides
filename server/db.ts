@@ -90,6 +90,29 @@ export async function listProjects(): Promise<ProjectSummary[]> {
   return rows;
 }
 
+export async function listProjectsWithData(): Promise<StoredProject[]> {
+  const db = await getDb();
+  const stmt = db.prepare(
+    'SELECT id, title, aspect_ratio, theme_id, slide_count, data_json, created_at, updated_at FROM projects ORDER BY updated_at DESC LIMIT 200'
+  );
+  const rows: StoredProject[] = [];
+  while (stmt.step()) {
+    const row = stmt.getAsObject() as Record<string, unknown>;
+    rows.push({
+      id: String(row.id),
+      title: String(row.title),
+      aspectRatio: String(row.aspect_ratio),
+      themeId: String(row.theme_id),
+      slideCount: Number(row.slide_count),
+      dataJson: String(row.data_json),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    });
+  }
+  stmt.free();
+  return rows;
+}
+
 export async function getProject(id: string): Promise<StoredProject | null> {
   const db = await getDb();
   const stmt = db.prepare(

@@ -195,6 +195,8 @@ export function renderChartSvgContent(chart: ChartElement, width: number, height
     );
   }
 
+  const suffix = chart.valueSuffix ?? '';
+
   if (chart.chartType === 'bar') {
     const groupW = plotW / labels.length;
     const barW = Math.max(6, (groupW * 0.72) / series.length);
@@ -204,12 +206,19 @@ export function renderChartSvgContent(chart: ChartElement, width: number, height
         const val = s.values[i] ?? 0;
         const py = yToPx(val);
         const h = Math.max(1, padTop + plotH - py);
+        const bx = gx + sIdx * barW;
+        const bw = Math.max(3, barW - 2);
         parts.push(
-          `<rect x="${(gx + sIdx * barW).toFixed(1)}" y="${py.toFixed(1)}" width="${Math.max(3, barW - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${escapeXml(s.color)}"/>`
+          `<rect x="${bx.toFixed(1)}" y="${py.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${escapeXml(s.color)}"/>`
         );
+        if (chart.showValues) {
+          parts.push(
+            `<text x="${(bx + bw / 2).toFixed(1)}" y="${Math.max(padTop + 10, py - 5).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="${escapeXml(chart.textColor)}">${val.toFixed(Number.isInteger(val) ? 0 : 1)}${escapeXml(suffix)}</text>`
+          );
+        }
       });
       parts.push(
-        `<text x="${(padLeft + i * groupW + groupW / 2).toFixed(1)}" y="${padTop + plotH + 14}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10" fill="${escapeXml(chart.textColor)}" opacity="0.8">${escapeXml(lbl.slice(0, 10))}</text>`
+        `<text x="${(padLeft + i * groupW + groupW / 2).toFixed(1)}" y="${padTop + plotH + 14}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10" fill="${escapeXml(chart.textColor)}" opacity="0.8">${escapeXml(lbl.slice(0, 12))}</text>`
       );
     });
   } else if (chart.chartType === 'histogram') {
@@ -228,33 +237,73 @@ export function renderChartSvgContent(chart: ChartElement, width: number, height
     });
   } else if (chart.chartType === 'line' || chart.chartType === 'area') {
     const stepX = labels.length > 1 ? plotW / (labels.length - 1) : plotW;
+    const strokeW = Math.max(1, Math.min(8, chart.lineWidth ?? 2.6));
+    const fillAlpha = Math.max(0.04, Math.min(0.75, chart.areaOpacity ?? 0.2));
+    const drawPoints = chart.showPoints !== false;
+
+    const buildSmoothSplinePath = (coords: { x: number; y: number }[]) => {
+      if (coords.length === 0) return '';
+      if (coords.length === 1) return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+      if (coords.length === 2 || !chart.smoothCurve) {
+        return coords
+          .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+          .join(' ');
+      }
+      let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const p0 = coords[i - 1] ?? coords[i];
+        const p1 = coords[i];
+        const p2 = coords[i + 1];
+        const p3 = coords[i + 2] ?? coords[i + 1];
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = p2.y - (p3.y - p1.y) / 6;
+        d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+      }
+      return d;
+    };
+
     series.forEach((s) => {
-      const pts = labels.map((_, i) => {
-        const x = padLeft + (labels.length > 1 ? i * stepX : plotW / 2);
-        const y = yToPx(s.values[i] ?? 0);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      });
-      if (chart.chartType === 'area' && pts.length > 0) {
-        const firstX = padLeft;
-        const lastX = padLeft + (labels.length > 1 ? (labels.length - 1) * stepX : plotW / 2);
+      const coords = labels.map((_, i) => ({
+        x: padLeft + (labels.length > 1 ? i * stepX : plotW / 2),
+        y: yToPx(s.values[i] ?? 0),
+        val: s.values[i] ?? 0,
+      }));
+      const pathD = buildSmoothSplinePath(coords);
+
+      if (chart.chartType === 'area' && coords.length > 0 && pathD) {
+        const firstX = coords[0].x;
+        const lastX = coords[coords.length - 1].x;
         const baseY = padTop + plotH;
+        const areaD = `${pathD} L ${lastX.toFixed(1)} ${baseY.toFixed(1)} L ${firstX.toFixed(1)} ${baseY.toFixed(1)} Z`;
+        parts.push(`<path d="${areaD}" fill="${escapeXml(s.color)}" opacity="${fillAlpha}"/>`);
+      }
+
+      if (pathD) {
         parts.push(
-          `<polygon points="${firstX},${baseY} ${pts.join(' ')} ${lastX},${baseY}" fill="${escapeXml(s.color)}" opacity="0.18"/>`
+          `<path d="${pathD}" fill="none" stroke="${escapeXml(s.color)}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round"/>`
         );
       }
-      parts.push(
-        `<polyline fill="none" stroke="${escapeXml(s.color)}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}"/>`
-      );
-      labels.forEach((_, i) => {
-        const x = padLeft + (labels.length > 1 ? i * stepX : plotW / 2);
-        const y = yToPx(s.values[i] ?? 0);
-        parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${escapeXml(s.color)}"/>`);
+
+      coords.forEach((c) => {
+        if (drawPoints) {
+          parts.push(
+            `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${(strokeW + 1.1).toFixed(1)}" fill="${escapeXml(chart.backgroundColor || '#ffffff')}" stroke="${escapeXml(s.color)}" stroke-width="2.2"/>`
+          );
+        }
+        if (chart.showValues) {
+          parts.push(
+            `<text x="${c.x.toFixed(1)}" y="${Math.max(padTop + 10, c.y - 8).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="${escapeXml(chart.textColor)}">${c.val.toFixed(Number.isInteger(c.val) ? 0 : 1)}${escapeXml(suffix)}</text>`
+          );
+        }
       });
     });
+
     labels.forEach((lbl, i) => {
       const x = padLeft + (labels.length > 1 ? i * stepX : plotW / 2);
       parts.push(
-        `<text x="${x.toFixed(1)}" y="${padTop + plotH + 14}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10" fill="${escapeXml(chart.textColor)}" opacity="0.8">${escapeXml(lbl.slice(0, 9))}</text>`
+        `<text x="${x.toFixed(1)}" y="${padTop + plotH + 14}" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10" fill="${escapeXml(chart.textColor)}" opacity="0.8">${escapeXml(lbl.slice(0, 11))}</text>`
       );
     });
   } else if (chart.chartType === 'scatter') {

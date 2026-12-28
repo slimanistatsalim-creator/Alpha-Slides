@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
+  Globe,
   Image as ImageIcon,
   LayoutGrid,
   LayoutTemplate,
+  Link2,
   Loader2,
   Maximize2,
   Minimize2,
@@ -18,6 +20,14 @@ import {
   X,
 } from 'lucide-react';
 import { fetchJson } from '../core/apiClient';
+import {
+  fetchImageUrlAsDataUrl,
+  FREE_IMAGE_ENGINE_OPTIONS,
+  FreeImageEngineId,
+  generateTopicImageDataUrl,
+  searchWebImages,
+  WebImageSearchResult,
+} from '../core/topicImageClient';
 import {
   buildCanvaAiSlide,
   buildThemeFromCanvaPalette,
@@ -81,6 +91,7 @@ interface CanvaStudioDrawerProps {
   onOpenDiagramStudio?: () => void;
   onApplyBgGradient?: (gradient: CanvaBgGradient) => void;
   onMagicResize?: (preset: MagicResizePreset) => void;
+  requestedTab?: { tab: CanvaDrawerTab; nonce: number } | null;
   onClose: () => void;
 }
 
@@ -171,6 +182,7 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
   onOpenDiagramStudio,
   onApplyBgGradient,
   onMagicResize,
+  requestedTab,
   onClose,
 }) => {
   const [tab, setTab] = useState<CanvaDrawerTab>('ai');
@@ -178,6 +190,36 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
   const [templateCat, setTemplateCat] = useState<string>('All');
   const [stickerCat, setStickerCat] = useState<string>('All');
   const [photoCat, setPhotoCat] = useState<string>('All');
+
+  // Topic AI Image + Web Search + Direct URL Fetch state (Photos tab)
+  const [topicImgPrompt, setTopicImgPrompt] = useState('');
+  const [topicImgAspect, setTopicImgAspect] = useState<'16:9' | '1:1' | '9:16'>('16:9');
+  const [topicImgEngine, setTopicImgEngine] = useState<FreeImageEngineId>('auto');
+  const [isGeneratingTopicImg, setIsGeneratingTopicImg] = useState(false);
+  const [generatedTopicImg, setGeneratedTopicImg] = useState<{
+    dataUrl: string;
+    prompt: string;
+    provider: string;
+  } | null>(null);
+  const [webImgQuery, setWebImgQuery] = useState('');
+  const [webImgUrlInput, setWebImgUrlInput] = useState('');
+  const [webImgResults, setWebImgResults] = useState<WebImageSearchResult[]>([]);
+  const [isSearchingWebImgs, setIsSearchingWebImgs] = useState(false);
+  const [busyWebImgId, setBusyWebImgId] = useState<string | null>(null);
+  const [photoToolError, setPhotoToolError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (requestedTab?.tab) {
+      setTab(requestedTab.tab);
+    }
+  }, [requestedTab]);
+
+  useEffect(() => {
+    if (tab === 'photos' && activeSlide?.title) {
+      if (!topicImgPrompt.trim()) setTopicImgPrompt(activeSlide.title);
+      if (!webImgQuery.trim()) setWebImgQuery(activeSlide.title);
+    }
+  }, [tab, activeSlide?.id]);
 
   // Canva AI Magic Design State
   const [aiPrompt, setAiPrompt] = useState('');
@@ -191,6 +233,92 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
   const [aiProgress, setAiProgress] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiStatusNote, setAiStatusNote] = useState<string | null>(null);
+
+  const handleGenerateTopicPhoto = async () => {
+    const prompt = topicImgPrompt.trim() || activeSlide?.title || '';
+    if (!prompt) return;
+    setPhotoToolError(null);
+    setIsGeneratingTopicImg(true);
+    try {
+      const res = await generateTopicImageDataUrl({
+        topic: prompt,
+        aspectRatio: topicImgAspect,
+        imageEngine: topicImgEngine,
+      });
+      setGeneratedTopicImg({
+        dataUrl: res.dataUrl,
+        prompt,
+        provider: res.provider,
+      });
+    } catch (err) {
+      setPhotoToolError(err instanceof Error ? err.message : 'Failed to generate topic image.');
+    } finally {
+      setIsGeneratingTopicImg(false);
+    }
+  };
+
+  const handleSearchWebPhotos = async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? webImgQuery).trim() || activeSlide?.title || '';
+    if (!q) return;
+    setPhotoToolError(null);
+    setIsSearchingWebImgs(true);
+    try {
+      const list = await searchWebImages({ query: q, limit: 10 });
+      setWebImgResults(list);
+      if (list.length === 0) {
+        setPhotoToolError('No matching web photos found. Try broader keywords.');
+      }
+    } catch (err) {
+      setPhotoToolError(err instanceof Error ? err.message : 'Internet image search failed.');
+    } finally {
+      setIsSearchingWebImgs(false);
+    }
+  };
+
+  const handleUseWebPhoto = async (
+    item: WebImageSearchResult,
+    mode: 'insert' | 'bg'
+  ) => {
+    setPhotoToolError(null);
+    setBusyWebImgId(item.id);
+    try {
+      let fetched;
+      try {
+        fetched = await fetchImageUrlAsDataUrl(item.fullUrl);
+      } catch {
+        fetched = await fetchImageUrlAsDataUrl(item.thumbUrl);
+      }
+      if (mode === 'bg') {
+        onSetBackgroundPhoto(fetched.dataUrl);
+      } else {
+        onInsertPhoto(fetched.dataUrl, item.title);
+      }
+    } catch (err) {
+      setPhotoToolError(err instanceof Error ? err.message : 'Failed to download selected web photo.');
+    } finally {
+      setBusyWebImgId(null);
+    }
+  };
+
+  const handleFetchDirectPhotoUrl = async (mode: 'insert' | 'bg') => {
+    const raw = webImgUrlInput.trim();
+    if (!raw) return;
+    setPhotoToolError(null);
+    setBusyWebImgId('direct-url');
+    try {
+      const fetched = await fetchImageUrlAsDataUrl(raw);
+      if (mode === 'bg') {
+        onSetBackgroundPhoto(fetched.dataUrl);
+      } else {
+        onInsertPhoto(fetched.dataUrl, 'Web Image');
+      }
+      setWebImgUrlInput('');
+    } catch (err) {
+      setPhotoToolError(err instanceof Error ? err.message : 'Could not fetch image from URL.');
+    } finally {
+      setBusyWebImgId(null);
+    }
+  };
 
   const templateCategories = useMemo(
     () => ['All', ...Array.from(new Set(CANVA_SLIDE_TEMPLATES.map((t) => t.category)))],
@@ -1094,7 +1222,232 @@ export const CanvaStudioDrawer: React.FC<CanvaStudioDrawerProps> = ({
         )}
 
         {tab === 'photos' && (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
+            {/* 1. Topic AI Image Generator */}
+            <div className="p-3 rounded-[20px] bg-white dark:bg-slate-900 elevation-card space-y-2 border border-sky-200/70 dark:border-sky-800/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[11px] text-sky-900 dark:text-sky-200">
+                  <Sparkles className="w-3.5 h-3.5 text-sky-500" />
+                  توليد صورة مناسبة للموضوع (AI)
+                </span>
+                {activeSlide?.title && (
+                  <button
+                    type="button"
+                    onClick={() => setTopicImgPrompt(activeSlide.title)}
+                    className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 hover:underline"
+                  >
+                    استخدام عنوان الشريحة
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                dir="auto"
+                value={topicImgPrompt}
+                onChange={(e) => setTopicImgPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleGenerateTopicPhoto();
+                  }
+                }}
+                placeholder="موضوع الصورة أو وصفها (عربي / إنجليزي)..."
+                className="w-full px-3 h-8 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[11px] outline-none"
+              />
+              <select
+                value={topicImgEngine}
+                onChange={(e) => setTopicImgEngine(e.target.value as FreeImageEngineId)}
+                aria-label="Free image generation model"
+                className="w-full px-2.5 h-7 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[10px] font-semibold outline-none"
+              >
+                {FREE_IMAGE_ENGINE_OPTIONS.map((eng) => (
+                  <option key={eng.id} value={eng.id}>
+                    {eng.labelAr}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1">
+                  {(['16:9', '1:1', '9:16'] as const).map((ratio) => (
+                    <button
+                      key={ratio}
+                      type="button"
+                      onClick={() => setTopicImgAspect(ratio)}
+                      className={`px-2 h-6 rounded-full text-[10px] font-bold ${
+                        topicImgAspect === ratio
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-[#f2f0f0] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {ratio}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={isGeneratingTopicImg}
+                  onClick={() => void handleGenerateTopicPhoto()}
+                  className="inline-flex items-center gap-1 px-3 h-7 rounded-full bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-[11px] font-bold"
+                >
+                  {isGeneratingTopicImg ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Wand2 className="w-3 h-3" />
+                  )}
+                  <span>{isGeneratingTopicImg ? 'جارٍ التوليد…' : 'توليد AI'}</span>
+                </button>
+              </div>
+              {generatedTopicImg && (
+                <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                  <img
+                    src={generatedTopicImg.dataUrl}
+                    alt={generatedTopicImg.prompt}
+                    className="w-full h-32 object-cover"
+                  />
+                  <div className="p-2 flex items-center justify-between gap-1 bg-white dark:bg-slate-900">
+                    <span className="text-[10px] text-slate-500 truncate">
+                      {generatedTopicImg.provider}
+                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onInsertPhoto(generatedTopicImg.dataUrl, generatedTopicImg.prompt)}
+                        className="px-2.5 h-6 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black font-semibold text-[10px]"
+                      >
+                        Insert
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSetBackgroundPhoto(generatedTopicImg.dataUrl)}
+                        className="px-2.5 h-6 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-black dark:text-slate-200 font-semibold text-[10px]"
+                      >
+                        Set BG
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Search Internet Images & Fetch URL */}
+            <div className="p-3 rounded-[20px] bg-white dark:bg-slate-900 elevation-card space-y-2 border border-emerald-200/70 dark:border-emerald-800/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[11px] text-emerald-900 dark:text-emerald-200">
+                  <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                  جلب صور من النت (ويكيبيديا / رابط)
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  dir="auto"
+                  value={webImgQuery}
+                  onChange={(e) => setWebImgQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSearchWebPhotos();
+                    }
+                  }}
+                  placeholder="ابحث عن صور حقيقية للموضوع..."
+                  className="flex-1 px-3 h-8 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[11px] outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={isSearchingWebImgs}
+                  onClick={() => void handleSearchWebPhotos()}
+                  className="inline-flex items-center gap-1 px-3 h-8 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] font-bold"
+                >
+                  {isSearchingWebImgs ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Search className="w-3 h-3" />
+                  )}
+                  <span>بحث</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-1">
+                <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <input
+                  type="url"
+                  value={webImgUrlInput}
+                  onChange={(e) => setWebImgUrlInput(e.target.value)}
+                  placeholder="رابط صورة مباشر (https://...)"
+                  className="flex-1 px-2.5 h-7 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[10px] outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={busyWebImgId === 'direct-url' || !webImgUrlInput.trim()}
+                  onClick={() => void handleFetchDirectPhotoUrl('insert')}
+                  className="px-2 h-7 rounded-full bg-[#9dd2ff] text-black text-[10px] font-semibold disabled:opacity-50"
+                >
+                  Insert
+                </button>
+                <button
+                  type="button"
+                  disabled={busyWebImgId === 'direct-url' || !webImgUrlInput.trim()}
+                  onClick={() => void handleFetchDirectPhotoUrl('bg')}
+                  className="px-2 h-7 rounded-full bg-[#f2f0f0] dark:bg-slate-800 text-[10px] font-semibold disabled:opacity-50"
+                >
+                  BG
+                </button>
+              </div>
+
+              {photoToolError && (
+                <div className="text-[10px] text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 rounded-xl">
+                  {photoToolError}
+                </div>
+              )}
+
+              {webImgResults.length > 0 && (
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                  {webImgResults.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60"
+                    >
+                      <div className="h-24 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <img
+                          src={item.thumbUrl}
+                          alt={item.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="p-2 flex items-center justify-between gap-1.5">
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-medium truncate text-[#1f1f1f] dark:text-slate-100">
+                            {item.title}
+                          </div>
+                          <div className="text-[9px] text-slate-500 truncate">
+                            {item.source} · {item.attribution}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={busyWebImgId === item.id}
+                            onClick={() => void handleUseWebPhoto(item, 'insert')}
+                            className="px-2.5 h-6 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black font-semibold text-[10px] disabled:opacity-50"
+                          >
+                            {busyWebImgId === item.id ? '…' : 'Insert'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyWebImgId === item.id}
+                            onClick={() => void handleUseWebPhoto(item, 'bg')}
+                            className="px-2 h-6 rounded-full bg-[#f2f0f0] dark:bg-slate-700 text-black dark:text-slate-200 font-semibold text-[10px] disabled:opacity-50"
+                          >
+                            BG
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center gap-1 overflow-x-auto pb-1">
               {photoCategories.map((cat) => (
                 <button

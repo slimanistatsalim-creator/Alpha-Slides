@@ -24,6 +24,10 @@ import { CanvaStudioDrawer } from './components/CanvaStudioDrawer';
 import { ChartDataEditorModal } from './components/ChartRenderer';
 import { CommandPaletteModal, PaletteCommand } from './components/CommandPaletteModal';
 import { CourseStudioModal } from './components/CourseStudioModal';
+import { OmniCourseStudioModal } from './components/OmniCourseStudioModal';
+import { GraphicStoryStudioModal } from './components/GraphicStoryStudioModal';
+import { StickmanMotionStudioModal } from './components/StickmanMotionStudioModal';
+import type { StudioRenderMode } from './core/stickmanMotionEngine';
 import { DeckAuditModal } from './components/DeckAuditModal';
 import { DeckInsightsModal } from './components/DeckInsightsModal';
 import { EquationLibraryModal } from './components/EquationLibraryModal';
@@ -31,8 +35,12 @@ import { HelpModal, HelpSection } from './components/HelpModal';
 import { InfographicStudioModal } from './components/InfographicStudioModal';
 import { LayerStackDrawer } from './components/LayerStackDrawer';
 import { MindMapStudioModal } from './components/MindMapStudioModal';
+import { PollStudioModal } from './components/PollStudioModal';
+import { ProjectPlanStudioModal } from './components/ProjectPlanStudioModal';
 import { SmartRemixModal } from './components/SmartRemixModal';
 import { StoryboardModal } from './components/StoryboardModal';
+import { StrategyMatrixStudioModal } from './components/StrategyMatrixStudioModal';
+import { StatModelStudioModal } from './components/StatModelStudioModal';
 import { StyleSyncModal } from './components/StyleSyncModal';
 import {
   ExportModal,
@@ -91,7 +99,6 @@ import {
   buildDataStorytellerSlides,
   buildEmojiReactionsElements,
   buildGammaDeckSlides,
-  buildLivePollElements,
   buildLucidchartFlowElements,
   buildMentimeterElements,
   buildNounProjectIconRowElements,
@@ -100,7 +107,6 @@ import {
   buildPhetStemElements,
   buildPitchDeckSlides,
   buildPixtonCharacterElements,
-  buildProjectPlanElements,
   buildQrBridgeElements,
   buildShowmasterCountdownElements,
   buildShowmasterIntermediateSlide,
@@ -108,9 +114,7 @@ import {
   buildShowmasterLowerThirdElements,
   buildShowmasterOutroSlide,
   buildSlidoQuizElements,
-  buildStatFormulaCardElements,
   buildStoryArcSlides,
-  buildSwotMatrixElements,
   buildThinkCellBridgeElements,
   buildWatermarkBadgeElement,
   buildWorkshopGamifierSlides,
@@ -267,6 +271,10 @@ export default function App() {
   const [editingChartId, setEditingChartId] = useState<string | null>(null);
   const [showAiDrawer, setShowAiDrawer] = useState<boolean>(false);
   const [showCanvaDrawer, setShowCanvaDrawer] = useState<boolean>(false);
+  const [canvaRequestedTab, setCanvaRequestedTab] = useState<{
+    tab: 'ai' | 'templates' | 'layouts' | 'elements' | 'text' | 'photos' | 'brand';
+    nonce: number;
+  } | null>(null);
   const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
   const [showTemplatesModal, setShowTemplatesModal] = useState<boolean>(false);
   const [showProjectsModal, setShowProjectsModal] = useState<boolean>(false);
@@ -287,6 +295,10 @@ export default function App() {
   const [inkReplayTick, setInkReplayTick] = useState<number>(0);
   const [selectedInkIds, setSelectedInkIds] = useState<string[]>([]);
   const [showAddinsModal, setShowAddinsModal] = useState<boolean>(false);
+  const [showProjectPlanModal, setShowProjectPlanModal] = useState<boolean>(false);
+  const [showPollStudioModal, setShowPollStudioModal] = useState<boolean>(false);
+  const [showStrategyMatrixModal, setShowStrategyMatrixModal] = useState<boolean>(false);
+  const [showStatModelModal, setShowStatModelModal] = useState<boolean>(false);
   const [showDeckGeneratorModal, setShowDeckGeneratorModal] = useState<boolean>(false);
   const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
   const [showDeckAudit, setShowDeckAudit] = useState<boolean>(false);
@@ -299,6 +311,9 @@ export default function App() {
   const [showMindMapStudio, setShowMindMapStudio] = useState<boolean>(false);
   const [showEquationLibrary, setShowEquationLibrary] = useState<boolean>(false);
   const [showCourseStudio, setShowCourseStudio] = useState<boolean>(false);
+  const [showOmniCourseStudio, setShowOmniCourseStudio] = useState<boolean>(false);
+  const [showGraphicStoryStudio, setShowGraphicStoryStudio] = useState<boolean>(false);
+  const [studioModalMode, setStudioModalMode] = useState<StudioRenderMode | null>(null);
   const [helpModalSection, setHelpModalSection] = useState<HelpSection | null>(null);
   const [installedAddinIds, setInstalledAddinIds] = useState<AddinId[]>(() => {
     try {
@@ -2710,10 +2725,8 @@ export default function App() {
           'Emoji Keyboard inserted audience reaction pills.'
         );
       case 'project_plan':
-        return insertMany(
-          buildProjectPlanElements(presentation.theme, presentation.dimensions, baseZ),
-          'Project Plan & Gantt Pro inserted milestone grid.'
-        );
+        setShowProjectPlanModal(true);
+        return;
       case 'qr_bridge':
         return insertMany(
           buildQrBridgeElements(
@@ -2726,25 +2739,14 @@ export default function App() {
           'QR & Audience Bridge added scannable QR card.'
         );
       case 'live_poll':
-        return insertMany(
-          buildLivePollElements(
-            'Which feature delivers the biggest impact for your team?',
-            presentation.theme,
-            presentation.dimensions,
-            baseZ
-          ),
-          'Poll & Live Q&A Pack inserted live poll chart.'
-        );
+        setShowPollStudioModal(true);
+        return;
       case 'vector_icons_plus':
-        return insertMany(
-          buildSwotMatrixElements(presentation.theme, presentation.dimensions, baseZ),
-          'Strategy Matrix & SWOT+ inserted 2x2 SWOT grid.'
-        );
+        setShowStrategyMatrixModal(true);
+        return;
       case 'math_data_pro':
-        return insertMany(
-          buildStatFormulaCardElements(presentation.theme, presentation.dimensions, baseZ),
-          'LaTeX & Stat Model Pro inserted statistical formula card.'
-        );
+        setShowStatModelModal(true);
+        return;
       case 'brand_watermark': {
         const stamp = buildWatermarkBadgeElement(
           'CONFIDENTIAL · ALPHA SLIDES',
@@ -3175,11 +3177,91 @@ export default function App() {
       },
       {
         id: 'act_course_studio',
-        label: 'Full Course & Curriculum Studio (Elementary → University)',
-        subtitle: 'Build complete courses from AI, files, videos, YouTube, websites or from scratch',
+        label: 'Full Course & Curriculum Studio (Sources Only)',
+        subtitle: 'Build complete courses strictly from uploaded files, videos, YouTube, websites or notes',
         category: 'Action',
-        keywords: 'course curriculum syllabus university school elementary middle high youtube pdf ai quiz',
+        keywords: 'course curriculum syllabus university school elementary middle high youtube pdf quiz',
         run: () => setShowCourseStudio(true),
+      },
+      {
+        id: 'act_omni_course_studio',
+        label: 'OmniCourse Studio (External + AI Sources + Scratch)',
+        subtitle: 'New 3-mode studio: external files/video/YouTube, AI-generated sources, or from scratch',
+        category: 'Action',
+        keywords: 'omni course studio new ai sources scratch external youtube pdf video',
+        run: () => setShowOmniCourseStudio(true),
+      },
+      {
+        id: 'act_graphic_story_studio',
+        label: 'Graphic Story Studio (ستوديو القصص المصورة)',
+        subtitle: 'Create high-craft comics & illustrated stories from files, video, YouTube, web, AI, or scratch',
+        category: 'Action',
+        keywords: 'comic graphic story manga storyboard قصص مصورة كوميكس ai youtube video pdf',
+        run: () => setShowGraphicStoryStudio(true),
+      },
+      {
+        id: 'act_stickman_motion_studio',
+        label: 'Stickman Motion Studio (ستوديو ستيك مان والموشن غرافيك)',
+        subtitle: 'Direct articulated stickman scenes, capture HD/transparent PNG shots, and export MP4 videos',
+        category: 'Action',
+        keywords: 'stickman motion graphics video snapshot chroma png ستيك مان موشن غرافيك لقطات فيديو',
+        run: () => setStudioModalMode('stickman'),
+      },
+      {
+        id: 'act_pixar_2d_studio',
+        label: 'Pixar 2D Studio (ستوديو بيكسار 2D الكامل - بدون 3D)',
+        subtitle: 'Strictly 2D gouache Pixar storybook characters, backdrops, AI stories & MP4 export',
+        category: 'Action',
+        keywords: 'pixar 2d storybook animation flat gouache بيكسار ثنائي الأبعاد بدون 3d قصص فيديو',
+        run: () => setStudioModalMode('pixar_2d'),
+      },
+      {
+        id: 'act_ghibli_2d_studio',
+        label: 'Studio Ghibli 2D (ستوديو جيبلي الكامل)',
+        subtitle: 'Hand-painted Ghibli watercolor worlds, wind-swept anime characters, AI stories & MP4 export',
+        category: 'Action',
+        keywords: 'ghibli anime watercolor hand painted miyazaki جيبلي أنمي مرسوم يدويا قصص فيديو',
+        run: () => setStudioModalMode('ghibli_2d'),
+      },
+      {
+        id: 'act_opus_motion_studio',
+        label: 'Claude Opus Motion Video Studio (ستوديو كلود أوبوس)',
+        subtitle: 'Algorithmic Remotion-style explainer videos with animated code, node graphs, Bento grids & math curves',
+        category: 'Action',
+        keywords: 'claude opus motion graphics remotion code diagram math terminal كلود أوبوس فيديو موشن',
+        run: () => setStudioModalMode('opus_motion'),
+      },
+      {
+        id: 'act_stickman_3d_studio',
+        label: 'Stickman 3D FX Studio (ستوديو ستيك مان 3D بالمؤثرات)',
+        subtitle: 'Glossy 3D capsule stickmen with metallic joints, glowing aura trails, volumetric arenas & Three.js physics',
+        category: 'Action',
+        keywords: 'stickman 3d glossy neon aura effects arena threejs ستيك مان ثلاثي الابعاد مؤثرات',
+        run: () => setStudioModalMode('stickman_3d'),
+      },
+      {
+        id: 'act_lego_3d_studio',
+        label: 'LEGO Brick World Studio (ستوديو ليغو ومكعبات البناء)',
+        subtitle: 'Studded ABS plastic brick worlds, classic minifigures, bouncing Three.js bricks & AI stories',
+        category: 'Action',
+        keywords: 'lego brick minifigure abs plastic 3d blocks ليغو مكعبات ميني فيغر فيديو',
+        run: () => setStudioModalMode('lego_3d'),
+      },
+      {
+        id: 'act_journalist_studio',
+        label: 'Journalist News Studio (ستوديو الصحفي والأخبار)',
+        subtitle: 'News anchor bulletin, outdoor field reporter, 1-on-1 interview, VIP press conference & breaking news',
+        category: 'Action',
+        keywords: 'journalist news anchor field reporter interview press conference breaking ستوديو الصحفي أخبار مراسل حوار مؤتمر',
+        run: () => setStudioModalMode('journalist'),
+      },
+      {
+        id: 'act_youtube_styles_studio',
+        label: 'YouTube 5 Styles Studio (ستوديو ستايلات يوتيوب الخمسة)',
+        subtitle: 'Motion Collage, Doodle Sketch, Motion Comics, Kinetic Typography & 3D Roblox Action Hook',
+        category: 'Action',
+        keywords: 'youtube styles motion collage doodle comics kinetic typography 3d roblox ستايلات يوتيوب موشن كولاج دودل كوميكس',
+        run: () => setStudioModalMode('sonnet_styles'),
       },
       {
         id: 'act_export_html',
@@ -3476,6 +3558,16 @@ export default function App() {
         onOpenMindMapStudio={() => setShowMindMapStudio(true)}
         onOpenEquationLibrary={() => setShowEquationLibrary(true)}
         onOpenCourseStudio={() => setShowCourseStudio(true)}
+        onOpenOmniCourseStudio={() => setShowOmniCourseStudio(true)}
+        onOpenGraphicStoryStudio={() => setShowGraphicStoryStudio(true)}
+        onOpenStickmanMotionStudio={() => setStudioModalMode('stickman')}
+        onOpenStickman3DStudio={() => setStudioModalMode('stickman_3d')}
+        onOpenPixar2DStudio={() => setStudioModalMode('pixar_2d')}
+        onOpenGhibliStudio={() => setStudioModalMode('ghibli_2d')}
+        onOpenLegoStudio={() => setStudioModalMode('lego_3d')}
+        onOpenOpusStudio={() => setStudioModalMode('opus_motion')}
+        onOpenJournalistStudio={() => setStudioModalMode('journalist')}
+        onOpenYoutubeStylesStudio={() => setStudioModalMode('sonnet_styles')}
         onExportHtmlDeck={() => {
           const safeName = (presentation.title || 'presentation').replace(/[^a-zA-Z0-9_-]+/g, '_');
           exportPresentationAsHtml(presentation, presentation.slides, `${safeName}.html`, {
@@ -3510,6 +3602,10 @@ export default function App() {
         onInsertSticker={handleInsertSticker}
         onInsertStockPhotoUrl={handleInsertStockPhotoUrl}
         onInsertPhotoAlbum={handleInsertPhotoAlbum}
+        onOpenCanvaPhotos={() => {
+          setShowCanvaDrawer(true);
+          setCanvaRequestedTab({ tab: 'photos', nonce: Date.now() });
+        }}
         onInsertSlideScreenshot={handleInsertSlideScreenshot}
         onInsertSlideZoom={handleInsertSlideZoom}
         onInsertSummaryZoom={handleInsertSummaryZoom}
@@ -4040,6 +4136,7 @@ export default function App() {
                     }));
                     notify(`Applied "${grad.label}" gradient background.`);
                   }}
+                  requestedTab={canvaRequestedTab}
                   onMagicResize={(preset) => {
                     commitPresentation((prev) => {
                       const nextDims = {
@@ -4714,11 +4811,14 @@ export default function App() {
 
       {showProjectsModal && (
         <ProjectsModal
+          currentPresentation={presentation}
+          onSaveCurrent={() => saveToSqlite(false)}
           onLoadProject={(loaded) => {
             setPresentation(loaded);
             setActiveSlideId(loaded.slides[0]?.id ?? '');
             setSelectedIds([]);
           }}
+          onNotify={notify}
           onClose={() => setShowProjectsModal(false)}
         />
       )}
@@ -4867,6 +4967,178 @@ export default function App() {
         />
       )}
 
+      {showProjectPlanModal && (
+        <ProjectPlanStudioModal
+          presentation={presentation}
+          activeSlide={activeSlide}
+          onInsertElements={(elements, summary) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) =>
+                s.id === activeSlide.id
+                  ? { ...s, elements: [...s.elements, ...elements] }
+                  : s
+              ),
+            }));
+            setSelectedIds(elements.map((e) => e.id));
+            notify(summary);
+          }}
+          onInsertAsNewSlide={(title, elements) => {
+            const blank = buildSlideFromLayout(
+              'blank',
+              presentation.theme,
+              presentation.dimensions,
+              presentation.slides.length + 1
+            );
+            const newSlide: Slide = {
+              ...blank,
+              title: title || 'Project Plan & Gantt',
+              elements,
+            };
+            commitPresentation((prev) => {
+              const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+              const next = [...prev.slides];
+              next.splice(idx + 1, 0, newSlide);
+              return { ...prev, slides: next };
+            });
+            setActiveSlideId(newSlide.id);
+            setSelectedIds(elements.map((e) => e.id));
+            setViewMode('normal');
+            notify(`Inserted "${newSlide.title}" as a new slide.`);
+          }}
+          onClose={() => setShowProjectPlanModal(false)}
+        />
+      )}
+
+      {showPollStudioModal && (
+        <PollStudioModal
+          presentation={presentation}
+          activeSlide={activeSlide}
+          onInsertElements={(elements, summary) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) =>
+                s.id === activeSlide.id
+                  ? { ...s, elements: [...s.elements, ...elements] }
+                  : s
+              ),
+            }));
+            setSelectedIds(elements.map((e) => e.id));
+            notify(summary);
+          }}
+          onInsertAsNewSlide={(title, elements) => {
+            const blank = buildSlideFromLayout(
+              'blank',
+              presentation.theme,
+              presentation.dimensions,
+              presentation.slides.length + 1
+            );
+            const newSlide: Slide = {
+              ...blank,
+              title: title || 'Poll & Curve Analysis',
+              elements,
+            };
+            commitPresentation((prev) => {
+              const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+              const next = [...prev.slides];
+              next.splice(idx + 1, 0, newSlide);
+              return { ...prev, slides: next };
+            });
+            setActiveSlideId(newSlide.id);
+            setSelectedIds(elements.map((e) => e.id));
+            setViewMode('normal');
+            notify(`Inserted "${newSlide.title}" as a new slide.`);
+          }}
+          onClose={() => setShowPollStudioModal(false)}
+        />
+      )}
+
+      {showStrategyMatrixModal && (
+        <StrategyMatrixStudioModal
+          presentation={presentation}
+          activeSlide={activeSlide}
+          onInsertElements={(elements, summary) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) =>
+                s.id === activeSlide.id
+                  ? { ...s, elements: [...s.elements, ...elements] }
+                  : s
+              ),
+            }));
+            setSelectedIds(elements.map((e) => e.id));
+            notify(summary);
+          }}
+          onInsertAsNewSlide={(title, elements) => {
+            const blank = buildSlideFromLayout(
+              'blank',
+              presentation.theme,
+              presentation.dimensions,
+              presentation.slides.length + 1
+            );
+            const newSlide: Slide = {
+              ...blank,
+              title: title || 'Strategy Matrix & SWOT+',
+              elements,
+            };
+            commitPresentation((prev) => {
+              const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+              const next = [...prev.slides];
+              next.splice(idx + 1, 0, newSlide);
+              return { ...prev, slides: next };
+            });
+            setActiveSlideId(newSlide.id);
+            setSelectedIds(elements.map((e) => e.id));
+            setViewMode('normal');
+            notify(`Inserted "${newSlide.title}" as a new slide.`);
+          }}
+          onClose={() => setShowStrategyMatrixModal(false)}
+        />
+      )}
+
+      {showStatModelModal && (
+        <StatModelStudioModal
+          presentation={presentation}
+          activeSlide={activeSlide}
+          onInsertElements={(elements, summary) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: prev.slides.map((s) =>
+                s.id === activeSlide.id
+                  ? { ...s, elements: [...s.elements, ...elements] }
+                  : s
+              ),
+            }));
+            setSelectedIds(elements.map((e) => e.id));
+            notify(summary);
+          }}
+          onInsertAsNewSlide={(title, elements) => {
+            const blank = buildSlideFromLayout(
+              'blank',
+              presentation.theme,
+              presentation.dimensions,
+              presentation.slides.length + 1
+            );
+            const newSlide: Slide = {
+              ...blank,
+              title: title || 'LaTeX & Statistical Model',
+              elements,
+            };
+            commitPresentation((prev) => {
+              const idx = prev.slides.findIndex((s) => s.id === activeSlide.id);
+              const next = [...prev.slides];
+              next.splice(idx + 1, 0, newSlide);
+              return { ...prev, slides: next };
+            });
+            setActiveSlideId(newSlide.id);
+            setSelectedIds(elements.map((e) => e.id));
+            setViewMode('normal');
+            notify(`Inserted "${newSlide.title}" as a new slide.`);
+          }}
+          onClose={() => setShowStatModelModal(false)}
+        />
+      )}
+
       {showSmartRemix && (
         <SmartRemixModal
           presentation={presentation}
@@ -5009,6 +5281,87 @@ export default function App() {
             notify(`Appended ${newSlides.length} course slides to deck.`);
           }}
           onClose={() => setShowCourseStudio(false)}
+        />
+      )}
+
+      {showOmniCourseStudio && (
+        <OmniCourseStudioModal
+          presentation={presentation}
+          onReplaceDeck={(newSlides, newTitle, courseTheme) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              title: newTitle || prev.title,
+              theme: courseTheme,
+              slides: newSlides,
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            setSelectedIds([]);
+            setViewMode('normal');
+            notify(`Built full course "${newTitle}" (${newSlides.length} editable slides).`);
+          }}
+          onAppendSlides={(newSlides) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: [...prev.slides, ...newSlides],
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            notify(`Appended ${newSlides.length} course slides to deck.`);
+          }}
+          onClose={() => setShowOmniCourseStudio(false)}
+        />
+      )}
+
+      {showGraphicStoryStudio && (
+        <GraphicStoryStudioModal
+          presentation={presentation}
+          onReplaceDeck={(newSlides, newTitle) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              title: newTitle || prev.title,
+              slides: newSlides,
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            setSelectedIds([]);
+            setViewMode('normal');
+            notify(`Built graphic story "${newTitle}" (${newSlides.length} slides).`);
+          }}
+          onAppendSlides={(newSlides) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: [...prev.slides, ...newSlides],
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            notify(`Appended ${newSlides.length} graphic story slides to deck.`);
+          }}
+          onClose={() => setShowGraphicStoryStudio(false)}
+        />
+      )}
+
+      {studioModalMode && (
+        <StickmanMotionStudioModal
+          key={studioModalMode}
+          presentation={presentation}
+          initialStudioMode={studioModalMode}
+          onReplaceDeck={(newSlides, newTitle) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              title: newTitle || prev.title,
+              slides: newSlides,
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            setSelectedIds([]);
+            setViewMode('normal');
+            notify(`Built studio project "${newTitle}" (${newSlides.length} slides).`);
+          }}
+          onAppendSlides={(newSlides) => {
+            commitPresentation((prev) => ({
+              ...prev,
+              slides: [...prev.slides, ...newSlides],
+            }));
+            if (newSlides[0]) setActiveSlideId(newSlides[0].id);
+            notify(`Appended ${newSlides.length} studio shot slides to deck.`);
+          }}
+          onClose={() => setStudioModalMode(null)}
         />
       )}
 

@@ -4,12 +4,15 @@ import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import aiRouter from './server/ai.ts';
 import coursesRouter from './server/courses.ts';
+import videoRouter from './server/video.ts';
+import storiesRouter from './server/stories.ts';
 import {
   deleteProject,
   getDb,
   getPreferences,
   getProject,
   listProjects,
+  listProjectsWithData,
   setPreference,
   upsertProject,
 } from './server/db.ts';
@@ -32,6 +35,21 @@ async function startServer() {
       res.json({ projects });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to list projects' });
+    }
+  });
+
+  app.get('/api/projects/export-all', async (_req: Request, res: Response) => {
+    try {
+      const projects = await listProjectsWithData();
+      res.json({
+        format: 'alpha-slides-archive',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        count: projects.length,
+        projects,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to export projects' });
     }
   });
 
@@ -119,6 +137,8 @@ async function startServer() {
 
   app.use('/api/ai', aiRouter);
   app.use('/api/courses', coursesRouter);
+  app.use('/api/video', videoRouter);
+  app.use('/api/stories', storiesRouter);
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });

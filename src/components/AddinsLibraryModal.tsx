@@ -326,6 +326,11 @@ export const AddinsLibraryModal: React.FC<AddinsLibraryModalProps> = ({
                 ? 'Open Ribbon Tab'
                 : item.id === 'slidesai_outline'
                 ? 'Open Generator'
+                : item.id === 'project_plan' ||
+                  item.id === 'live_poll' ||
+                  item.id === 'vector_icons_plus' ||
+                  item.id === 'math_data_pro'
+                ? 'Open Studio'
                 : item.category === 'Slide & Deck Generators'
                 ? 'Generate Slides'
                 : 'Run on Slide'}

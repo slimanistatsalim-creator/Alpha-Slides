@@ -31,7 +31,8 @@ import {
 } from '../core/animationEngine';
 import { FONT_FAMILY_GROUPS, IMAGE_FILTER_PRESETS } from '../core/canvaCatalog';
 import { SLIDE_GRADIENTS, SLIDE_LAYOUTS, TABLE_STYLE_PRESETS } from '../core/layouts';
-import { EQUATION_PRESETS } from '../core/mathRenderer';
+import { EQUATION_PRESETS, formatLatexToUnicode } from '../core/mathRenderer';
+import { LATEX_QUICK_SYMBOLS } from '../core/statModelEngine';
 import {
   getTransitionPreset,
   normalizeTransitionDirection,
@@ -1384,13 +1385,36 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
             {/* Equation Specific */}
             {el.type === 'equation' && (
               <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="font-medium text-slate-700 dark:text-slate-300">Formula (LaTeX)</div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-slate-700 dark:text-slate-300">Formula (LaTeX)</span>
+                </div>
                 <textarea
                   rows={3}
                   value={el.latex}
+                  spellCheck={false}
                   onChange={(e) => onUpdateElement(el.id, { latex: e.target.value })}
                   className="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
                 />
+                <div className="px-2.5 py-1.5 rounded border border-indigo-200/70 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/40 font-serif italic text-xs text-indigo-950 dark:text-indigo-200 break-words">
+                  {formatLatexToUnicode(el.latex) || '—'}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {LATEX_QUICK_SYMBOLS.slice(0, 18).map((sym) => (
+                    <button
+                      key={sym.label}
+                      type="button"
+                      title={`${sym.title}: ${sym.snippet}`}
+                      onClick={() =>
+                        onUpdateElement(el.id, {
+                          latex: `${el.latex}${el.latex.endsWith(' ') || !el.latex ? '' : ' '}${sym.snippet}`,
+                        })
+                      }
+                      className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 text-[11px] font-serif text-slate-800 dark:text-slate-200"
+                    >
+                      {sym.label}
+                    </button>
+                  ))}
+                </div>
                 <select
                   value=""
                   onChange={(e) => {

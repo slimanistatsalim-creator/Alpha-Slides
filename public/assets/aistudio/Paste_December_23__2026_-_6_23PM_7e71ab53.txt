@@ -1,0 +1,1000 @@
+.
+PART 2 – ADVANCED UNIVERSAL GAME STUDIO
+61. Universal Project Intelligence
+Develop a central project intelligence system that understands the complete structure and requirements of every game project.
+
+The system must identify:
+- Game dimension: 2D, 2.5D or 3D.
+- Game genre.
+- Rendering architecture.
+- Selected game engine.
+- Programming languages.
+- Target hardware.
+- Target platforms.
+- Asset requirements.
+- Gameplay systems.
+- Project dependencies.
+Automatically configure the development environment according to the selected project.
+Intelligent Project Recommendations
+When creating a new project, recommend:
+- Appropriate game engine.
+- Suitable programming language.
+- Rendering configuration.
+- Physics engine.
+- Animation workflow.
+- Asset formats.
+- Performance profile.
+- Project folder structure.
+Never force a technology choice when another option is technically more appropriate.
+62. Advanced Visual Game Editor
+Create a professional visual editor that allows users to build games without manually writing every line of code.
+
+
+
+
+
+
+
+14
+
+
+
+
+Editor Components
+A. Scene Hierarchy
+- Create objects.
+- Delete objects.
+- Duplicate objects.
+- Organize objects into groups.
+- Parent and child relationships.
+- Manage scene layers.
+B. Inspector Panel
+
+Allow users to edit:
+- Position.
+- Rotation.
+- Scale.
+- Materials.
+- Physics properties.
+- Collision.
+- Animation.
+- Scripts.
+- Visibility.
+- Audio properties.
+C. Visual Scene View
+
+Support:
+- Drag and drop.
+- Object selection.
+- Move, rotate and scale tools.
+- Grid and snapping.
+- Camera previews.
+- Multiple viewports.
+- Real-time scene previews.
+D. Project Asset Browser
+
+Organize:
+- Characters.
+- Environments.
+- Textures.
+- Sprites.
+- Audio.
+- Animations.
+- Materials.
+- Scripts.
+- Prefabs.
+- Blueprints.
+All editor operations must update actual project data.
+63. Advanced Visual Scripting System
+store.steampowered.com
+
+
+Create a visual programming system for users who do not want to write code manually.
+
+Support nodes such as:
+- Events.
+- Variables.
+- Conditions.
+- Loops.
+- Functions.
+- Mathematical operations.
+- Character movement.
+- Collision detection.
+- Animation triggers.
+- Audio playback.
+- Object creation.
+- AI behaviors.
+- Mission objectives.
+Example workflow:
+Player Input
+     |
+     v
+Check Condition
+     |
+     v
+Is Object Nearby?
+     |
+   Yes
+     |
+     v
+Play Interaction Animation
+     |
+     v
+Update Game State
+     |
+     v
+Display Notification
+
+
+Requirements:
+- Node connections.
+- Real-time validation.
+- Error detection.
+- Debugging.
+- Reusable node groups.
+- Variables and functions.
+- Project-specific scripting integration.
+For Unreal projects, integrate with Blueprints rather than creating an incompatible replacement.
+
+For Rust projects, provide a compatible visual logic representation that can generate or invoke supported Rust runtime systems.
+64. AI Game Designer and Co-Developer
+Create an integrated AI assistant that acts as a professional game designer and development partner.
+windowsforum.com
+
+
+Natural Language Game Creation
+The user should be able to write instructions such as:
+- Create a 2D platformer with ten levels.
+- Build a 3D adventure environment.
+- Add a controllable character.
+- Create a complete enemy AI.
+- Design a boss encounter.
+- Generate a city environment.
+- Create a multiplayer-ready architecture.
+- Add realistic vehicle physics.
+- Optimize the project for 8 GB RAM.
+- Find and fix compilation errors.
+The AI assistant must:
+1. Understand the requested change.
+2. Inspect the current project.
+3. Identify affected files.
+4. Propose an implementation.
+5. Generate the required code and assets configuration.
+6. Apply changes safely.
+7. Compile or validate the project.
+8. Run tests.
+9. Report actual results.
+Never overwrite existing work without appropriate safeguards.
+Multiple AI Specialists
+Create specialized AI agents:
+AI Agent	Responsibility
+Game Designer AI	Gameplay and mechanics
+Level Designer AI	Level construction
+Character Designer AI	Character concepts
+Environment AI	World design
+Programming AI	Rust and C++ coding
+Animation AI	Animation workflows
+Audio AI	Sound design
+Testing AI	Quality assurance
+Optimization AI	Hardware performance
+Project Manager AI	Development coordination
+Agents must share project context through a controlled project knowledge system.
+65. Advanced Level Design Studio
+
+
+
+
+15
+
+
+
+
+
+
+Create tools to design and manage game levels.
+2D Level Design
+- Tilemap painting.
+- Grid-based placement.
+- Parallax backgrounds.
+- Collision layers.
+- Platform placement.
+- Object spawning.
+- Level transitions.
+- Camera boundaries.
+3D Level Design
+- Terrain sculpting.
+- Landscape painting.
+- Foliage placement.
+- Building placement.
+- Lighting.
+- Navigation paths.
+- Environmental props.
+- World Partition integration.
+Procedural Level Generation
+Allow AI to generate levels based on:
+- Selected genre.
+- Difficulty.
+- Environment type.
+- Available assets.
+- Mission objectives.
+- Gameplay duration.
+Every generated level must be validated for accessibility, collision, navigation and objective completion.
+66. Advanced Character Creation Studio
+
+
+
+
+15
+
+
+
+
+
+
+Develop a unified character creation system.
+
+2D Characters
+- Sprite creation and import.
+- Character layers.
+- Sprite sheets.
+- Frame animation.
+- 2D skeletons.
+- Character states.
+3D Characters
+- 3D model import.
+- Skeletal rigging.
+- Material configuration.
+- Character customization.
+- Animation retargeting.
+- IK setup.
+- Facial animation support.
+Character Intelligence
+- Movement states.
+- Interaction logic.
+- Combat behavior where relevant.
+- NPC personalities.
+- Character progression.
+- Dialogue systems.
+67. Universal Game Asset Pipeline
+Build an asset pipeline that manages the complete lifecycle of game assets.
+
+Required functionality:
+- Import.
+- Preview.
+- Categorize.
+- Convert.
+- Optimize.
+- Validate.
+- Version.
+- Reuse.
+- Export.
+Support:
+- PNG, JPEG, WebP.
+- SVG where appropriate.
+- FBX.
+- OBJ.
+- glTF and GLB.
+- WAV.
+- OGG.
+- MP3.
+- JSON.
+- Shader and material assets.
+Provide automatic asset validation and missing-reference detection.
+68. Advanced Game Debugging Studio
+Create a unified debugging environment for 2D and 3D projects.
+unity.com
+
+
+Features:
+- Code debugging.
+- Breakpoints.
+- Variable inspection.
+- Call stack.
+- Runtime logs.
+- Error reporting.
+- Collision visualization.
+- Physics debugging.
+- AI behavior visualization.
+- Animation debugging.
+- Network debugging.
+- Memory profiling.
+- CPU profiling.
+- GPU profiling.
+For Unreal Engine projects, use native Unreal debugging and profiling facilities.
+
+For Rust projects, integrate Rust debugging and profiling tools.
+69. Advanced Game Preview and Playtesting
+The platform must support testing without leaving the development environment.
+
+Implement:
+- Play.
+- Pause.
+- Stop.
+- Restart.
+- Step-by-step execution.
+- Game speed controls where supported.
+- Camera preview.
+- Multiple screen resolutions.
+- Input simulation.
+- Automated gameplay tests.
+Allow developers to modify supported parameters and preview changes quickly.
+
+Never confuse editor preview with a verified packaged game build.
+70. Universal Game Template Marketplace
+Create a professional template library that allows developers to start projects quickly.
+
+
+
+
+13
+
+
+
+
+
+
+Provide ready-to-use templates:
+Template	Dimension
+Platformer Starter	2D
+Top-Down Adventure	2D
+Pixel RPG	2D
+Strategy Game	2D
+Puzzle Game	2D
+Isometric Adventure	2.5D
+Third-Person Adventure	3D
+First-Person Game	3D
+Racing Game	3D
+Open-World Adventure	3D
+Simulation Game	3D
+Survival Game	3D
+Each template must contain functional gameplay, organized source code, sample assets, documentation and test scenarios.
+
+Allow developers to:
+- Create personal templates.
+- Save reusable project configurations.
+- Import external templates.
+- Duplicate projects.
+- Share templates.
+- Update templates without overwriting customized project files.
+71. Advanced 2D Animation and Sprite Studio
+Create a dedicated animation workspace for 2D game development.
+fizzyed.it
+
+
+Required tools:
+- Frame-by-frame editor.
+- Sprite sheet generator.
+- Animation timeline.
+- Onion skinning.
+- Frame duplication.
+- Frame interpolation where appropriate.
+- Animation state management.
+- Sprite slicing.
+- Animation preview.
+- Sprite atlas generation.
+Support character states:
+- Idle.
+- Walking.
+- Running.
+- Jumping.
+- Falling.
+- Attacking.
+- Taking damage.
+- Death.
+- Special abilities.
+Allow developers to create custom animation states.
+72. Advanced 3D World Building Studio
+Develop an integrated environment creation workflow.
+
+
+
+
+16
+
+
+
+
+
+
+Provide environment categories:
+- Forests.
+- Cities.
+- Villages.
+- Deserts.
+- Mountains.
+- Oceans.
+- Islands.
+- Underground environments.
+- Space environments.
+- Fantasy worlds.
+- Historical environments.
+- Science-fiction environments.
+Implement:
+- Procedural terrain.
+- Vegetation distribution.
+- Building placement.
+- Landscape materials.
+- Water systems.
+- Dynamic weather.
+- Day and night cycles.
+- Environmental sound.
+- Navigation and pathfinding.
+Allow developers to create environments manually, procedurally or through AI-assisted workflows.
+73. Intelligent Asset Generation and Integration
+Develop an AI-assisted asset workflow.
+
+The user can request:
+
+"Create a cartoon-style forest background for my 2D platformer."
+
+Or:
+
+"Create a realistic medieval castle environment for my 3D adventure game."
+
+The system must:
+1. Understand the visual requirements.
+2. Identify the asset type.
+3. Generate or import suitable assets using available tools.
+4. Validate dimensions and file formats.
+5. Optimize the assets.
+6. Import them into the correct project directory.
+7. Configure materials or sprite properties.
+8. Preview the result.
+9. Preserve asset licenses and provenance.
+Support external AI image and 3D generation services through optional integrations.
+
+Do not require external AI services for normal game execution.
+74. Universal Input and Controller System
+Create a unified input management system for 2D and 3D games.
+
+Support:
+- Keyboard and mouse.
+- Xbox controllers.
+- PlayStation controllers.
+- Generic gamepads.
+- Touchscreens.
+- Mobile gestures.
+- Custom input devices where supported.
+Implement:
+- Input mapping.
+- Key rebinding.
+- Controller configuration.
+- Input sensitivity.
+- Dead-zone configuration.
+- Vibration.
+- Touch controls.
+- Context-sensitive input actions.
+Provide different default control profiles for each game genre.
+75. Advanced Mobile and Web Game Development
+Extend the platform beyond desktop development.
+Mobile Development
+Support:
+- Android.
+- iOS.
+Implement:
+- Touch interfaces.
+- Virtual joysticks.
+- Mobile UI layouts.
+- Battery-aware optimization.
+- Mobile memory management.
+- Adaptive resolution.
+- Device orientation.
+- Mobile performance profiling.
+Web Development
+Support web game exports through compatible runtimes and build systems.
+
+Implement:
+- Browser-compatible builds.
+- Web input.
+- Responsive display.
+- Asset compression.
+- Loading screens.
+- Browser performance optimization.
+Important: Export availability depends on the selected engine, runtime, platform SDK and licensing restrictions. Do not promise unsupported exports.
+76. Project Version Control and Recovery
+Create an integrated project management and recovery system.
+
+Implement:
+- Automatic project backups.
+- Version history.
+- File change tracking.
+- Project snapshots.
+- Restore previous versions.
+- Git integration.
+- Branch management.
+- Merge conflict detection.
+- Asset change tracking.
+Support GitHub and other Git-compatible repositories.
+
+Never automatically overwrite the latest working version without preserving a recoverable backup.
+77. Advanced Localization Studio
+Create a dedicated localization editor.
+
+Support:
+- Arabic.
+- English.
+- French.
+- Spanish.
+- German.
+- Chinese.
+- Japanese.
+- Additional languages through localization files.
+Implement:
+- Translation tables.
+- String management.
+- Subtitle editing.
+- Dialogue localization.
+- Font compatibility.
+- Right-to-left text.
+- Language previews.
+- Missing translation detection.
+Allow each game to define its own language configuration.
+78. Professional Publishing and Export Studio
+gamejolt.com
+
+
+Develop a publishing dashboard that manages the complete release process.
+
+Features:
+- Project validation.
+- Dependency verification.
+- Asset optimization.
+- Build configuration.
+- Platform selection.
+- Version numbering.
+- Release notes.
+- Package generation.
+- Build verification.
+- Export logs.
+Support different build configurations:
+- Development.
+- Debug.
+- Release.
+- Shipping.
+Allow the user to select:
+- Operating system.
+- Target architecture.
+- Graphics quality.
+- Resolution.
+- Language.
+- Packaging options.
+Generate a clear report containing successful, failed and unsupported build targets.
+79. Plugin and Extension Architecture
+Develop an extensible plugin system.
+
+Allow developers to install or create extensions for:
+- New rendering features.
+- Physics systems.
+- AI models.
+- Animation tools.
+- Asset importers.
+- Export formats.
+- Visual scripting nodes.
+- Development utilities.
+- External services.
+Requirements:
+- Plugin versioning.
+- Dependency management.
+- Compatibility verification.
+- Permission management.
+- Plugin isolation where practical.
+- Error reporting.
+- Enable/disable controls.
+Plugins must not be able to execute arbitrary operations without appropriate user permissions.
+80. Professional Documentation and Learning Center
+Create an integrated learning environment for beginners and professionals.
+
+Include:
+- Getting Started.
+- 2D Game Development.
+- 3D Game Development.
+- 2.5D Development.
+- Rust Programming.
+- Unreal Engine Development.
+- Blueprint Programming.
+- Game Physics.
+- Animation.
+- AI Gameplay.
+- Performance Optimization.
+- Publishing and Deployment.
+Provide interactive tutorials and practical example projects.
+
+The AI assistant should explain generated code and help developers understand errors rather than simply replacing code.
+PART 3 – PROFESSIONAL PRODUCTION AND INTELLIGENT MANAGEMENT
+81. Multi-Project Management System
+The platform must manage multiple independent game projects simultaneously.
+
+Implement:
+- Recent projects.
+- Project categories.
+- Search and filtering.
+- Project thumbnails.
+- Project descriptions.
+- Creation dates.
+- Last modified dates.
+- Project status.
+- Dependencies.
+- Project duplication.
+- Project archiving.
+- Project recovery.
+Allow developers to open multiple projects without mixing their assets, configurations or dependencies.
+82. Intelligent Development Workflow
+Create a central AI Project Manager that organizes development tasks.
+
+For every game project, automatically generate:
+- Game Design Document (GDD).
+- Technical Design Document (TDD).
+- Feature roadmap.
+- Development milestones.
+- Task lists.
+- Asset requirements.
+- Testing requirements.
+- Performance targets.
+- Release checklist.
+Track the progress of every feature.
+
+Use these statuses:
+- Planned.
+- In Progress.
+- Needs Review.
+- Testing.
+- Completed.
+- Failed.
+The AI must distinguish between implemented, compiled, tested and verified features.
+83. Real-Time Collaboration
+Design an optional collaboration system for development teams.
+
+Features:
+- Shared projects.
+- Multiple developers.
+- Team roles.
+- Project permissions.
+- Shared assets.
+- Comments.
+- Task assignments.
+- Change history.
+- Review workflows.
+Support local collaboration first, with optional cloud synchronization.
+
+Do not make an internet connection mandatory for individual development.
+84. Intelligent Security and Project Protection
+Implement security mechanisms for the development environment.
+
+Requirements:
+- Safe dependency management.
+- Plugin permission controls.
+- Project backup.
+- File integrity verification.
+- Secure API key storage.
+- Protected credentials.
+- Dependency vulnerability checks.
+- Safe code execution.
+- Import validation.
+- Build integrity checks.
+Do not expose API keys or private credentials inside generated game builds.
+85. Unified Performance and Resource Manager
+Create a central system that monitors the development application itself, not just the games being developed.
+
+It must distinguish between:
+1. The hardware requirements of the game editor.
+2. The hardware requirements of the game being developed.
+3. The hardware requirements of the packaged game.
+Automatically manage:
+- Editor memory consumption.
+- Game preview memory.
+- Compilation workload.
+- Shader compilation.
+- Asset processing.
+- Background tasks.
+- GPU utilization.
+- CPU utilization.
+Adaptive Development Profiles
+Computer capability	Development strategy
+Very low-end	Lightweight editor, limited background processes
+Low-end	Basic 2D workflow and simplified 3D previews
+Medium	Full 2D and optimized 3D workflow
+High-end	Advanced 3D editing and parallel processing
+Ultra	High-quality previews and advanced simulation
+Do not assume that every computer capable of running the editor can also compile or preview a complex Unreal Engine 5 project.
+
+Offer remote build and rendering options as optional services.
+86. Intelligent Quality Assurance System
+Build an automated quality assurance center.
+
+It must test:
+- Project integrity.
+- Missing assets.
+- Broken references.
+- Invalid scenes.
+- Compilation errors.
+- Physics errors.
+- Animation errors.
+- AI behavior.
+- Gameplay progression.
+- Performance bottlenecks.
+- Platform compatibility.
+Create a project quality report with:
+- Detected issue.
+- Severity.
+- Affected files.
+- Possible cause.
+- Suggested solution.
+- Test status.
+Never automatically mark a project as production-ready without successful verification.
+87. Complete Application Interface
+The platform must have a unified, professional interface with the following main navigation.
+rollingbarrel.github.io
+
+
+Main section	Function
+Home	Dashboard and recent projects
+New Project	Create 2D, 2.5D or 3D games
+My Projects	Manage game projects
+2D Studio	2D game development
+3D Studio	Unreal Engine development
+Hybrid Studio	Combined 2D and 3D
+AI Studio	AI development assistants
+Asset Studio	Manage game assets
+Animation Studio	Create animations
+Level Designer	Design game levels
+Visual Scripting	Node-based programming
+Code Editor	Rust, C++ and supported scripts
+Debugger	Test and debug games
+Profiler	Monitor performance
+Build Studio	Compile and export games
+Marketplace	Templates and extensions
+Documentation	Tutorials and guides
+Settings	Application configuration
+Support Arabic, English and French interfaces.
+
+Use a consistent design system with customizable themes, professional icons, responsive panels, keyboard shortcuts and resizable workspaces.
+88. Final Technical Architecture
+The application must use a modular architecture rather than one massive executable.
+SALIM UNIVERSAL GAME STUDIO
+
+Unified Desktop Development Environment
+
+2D DEVELOPMENT
+
+Rust Runtime
+
+2D Editors
+
+2D Physics
+
+3D DEVELOPMENT
+
+Unreal Engine 5
+
+C++ Integration
+
+3D Physics
+
+
+SHARED INTELLIGENCE CORE
+
+Rust · AI · Asset Management · Project System · Hardware Detection
+
+UNIVERSAL BUILD & EXPORT SYSTEM
+
+Windows · Linux · macOS · Android · iOS · Web (supported runtimes)
+
+
+Recommended source code structure
+SALIM_UNIVERSAL_GAME_STUDIO/
+│
+├── application/
+│   ├── desktop/
+│   ├── launcher/
+│   └── settings/
+│
+├── core/
+│   ├── project_manager/
+│   ├── asset_manager/
+│   ├── scene_manager/
+│   ├── plugin_manager/
+│   └── hardware_manager/
+│
+├── engines/
+│   ├── rust_2d/
+│   ├── unreal_3d/
+│   └── hybrid_runtime/
+│
+├── editors/
+│   ├── scene_editor/
+│   ├── sprite_editor/
+│   ├── tilemap_editor/
+│   ├── animation_editor/
+│   ├── material_editor/
+│   └── visual_scripting/
+│
+├── ai/
+│   ├── game_designer/
+│   ├── code_assistant/
+│   ├── level_generator/
+│   ├── asset_assistant/
+│   ├── gameplay_director/
+│   └── optimization_agent/
+│
+├── systems/
+│   ├── physics/
+│   ├── animation/
+│   ├── audio/
+│   ├── input/
+│   ├── localization/
+│   └── networking/
+│
+├── development/
+│   ├── debugger/
+│   ├── profiler/
+│   ├── testing/
+│   └── build_system/
+│
+├── plugins/
+├── templates/
+├── documentation/
+├── tests/
+└── installers/
+
+
+89. Development Roadmap
+من الضروري عدم محاولة بناء جميع هذه الأنظمة في وقت واحد. أقترح تطوير المنصة على مراحل، مع إنتاج نسخة قابلة للاستخدام في كل مرحلة.
+1. Phase 1 – Core Application
+   
+   بناء واجهة التطبيق، مدير المشاريع، نظام الملفات، الإعدادات، وتعدد اللغات.
+2. Phase 2 – 2D Game Studio
+   
+   إنشاء محرر المشاهد، Sprite Editor، Tilemap، Animation Timeline، وRust 2D Runtime.
+3. Phase 3 – 3D Game Studio
+   
+   ربط Unreal Engine 5، إنشاء المشاريع، فتح المحرر، تشغيل المشاهد، وإدارة الأصول.
+4. Phase 4 – Hybrid Development
+   
+   دعم مشاريع 2.5D ودمج الأصول والأنظمة المشتركة.
+5. Phase 5 – AI Development Studio
+   
+   دمج مساعد البرمجة، تصميم المراحل، توليد المهام، وتحليل المشاريع.
+6. Phase 6 – Advanced Editors
+   
+   تطوير أدوات الرسوم والأنيميشن والفيزياء والبرمجة المرئية.
+7. Phase 7 – Optimization
+   
+   تطوير اكتشاف العتاد، إدارة الذاكرة، ومراقبة الأداء.
+8. Phase 8 – Testing and Publishing
+   
+   الاختبارات، التصدير، إنشاء المثبتات، والتوثيق.
+9. Phase 9 – Professional Release
+   
+   التحقق من الاستقرار، إصلاح الأخطاء، وتجهيز النسخة النهائية.
+90. FINAL MASTER PROMPT – UNIVERSAL GAME STUDIO
+هذا هو البرومبت الذي يضاف إلى نهاية جميع المواصفات السابقة لتوجيه وكيل البرمجة إلى بناء التطبيق فعلياً.
+SALIM UNIVERSAL GAME STUDIO – COMPLETE DEVELOPMENT DIRECTIVE
+Act as a world-class software engineering team specializing in Rust, Unreal Engine 5, game engine architecture, AI-assisted development, graphics programming, 2D/3D rendering and professional development tools.
+
+Your mission is to build SALIM UNIVERSAL GAME STUDIO, a complete and extensible game development platform.
+PRIMARY OBJECTIVE
+Create one professional desktop application capable of developing:
+- 2D games.
+- 2.5D games.
+- 3D games.
+- Hybrid 2D/3D games.
+Support multiple genres, including platformers, RPGs, strategy, adventure, racing, simulation, survival, puzzle, horror and educational games.
+TECHNOLOGY REQUIREMENTS
+- Rust for the application core, shared systems, AI orchestration, tools and supporting runtimes.
+- Unreal Engine 5 for advanced 3D game development.
+- C++ for Unreal Engine integration.
+- Blueprints for Unreal visual scripting.
+- A suitable Rust-native framework for 2D development.
+- A desktop UI framework compatible with Rust.
+- Modular interfaces between all subsystems.
+Select technologies according to actual technical requirements. Do not introduce unnecessary frameworks.
+REQUIRED DEVELOPMENT SYSTEMS
+1. Universal Project Manager.
+2. 2D Game Development Studio.
+3. 3D Unreal Engine Studio.
+4. 2.5D and Hybrid Studio.
+5. Visual Scene Editor.
+6. Sprite and Tilemap Editor.
+7. 3D Asset Integration.
+8. Animation Studio.
+9. Visual Scripting.
+10. Rust and C++ Code Editor Integration.
+11. AI Game Development Assistant.
+12. AI Gameplay Systems.
+13. Procedural Level Generation.
+14. Asset Management.
+15. Physics and Simulation.
+16. Audio and Input Management.
+17. Debugging and Profiling.
+18. Automatic Hardware Detection.
+19. Adaptive Performance Optimization.
+20. Testing and Quality Assurance.
+21. Build and Export Management.
+22. Templates and Plugin Management.
+23. Documentation and Learning Center.
+24. Localization and Accessibility.
+25. Project Backup and Version Control.
+INTELLIGENT DEVELOPMENT
+Allow users to describe games and development tasks using natural language.
+
+The AI assistant must inspect the project, understand its architecture, generate compatible code, configure assets, implement requested features, validate modifications and report actual results.
+
+Provide specialized AI agents for design, programming, environment creation, animation, gameplay, testing and optimization.
+
+Use local AI where practical and optional cloud AI integrations where needed.
+
+Core development and game execution must not depend on external AI services.
+QUALITY REQUIREMENTS
+- Professional interface.
+- Modular architecture.
+- Real functional editors.
+- Real project files.
+- Real compilation and testing.
+- Secure dependency management.
+- Scalable hardware requirements.
+- Reliable project recovery.
+- Clear documentation.
+- No fake functionality.
+- No simulated success reports.
+- No unnecessary resource consumption.
+DEVELOPMENT STRATEGY
+Build the application incrementally.
+
+Start with a functional desktop application and project manager.
+
+Then implement a complete 2D development workflow, followed by Unreal Engine 5 integration, hybrid development, AI tools, advanced editors and publishing.
+
+Every milestone must produce a working and testable application.
+
+Do not attempt to implement every subsystem simultaneously.
+
+Maintain a development roadmap and a feature verification report.
+FINAL DELIVERABLES
+- Complete Rust source code.
+- Unreal Engine integration components.
+- Functional 2D runtime.
+- Functional 3D project workflow.
+- Hybrid development workflow.
+- AI development tools.
+- Desktop application installer.
+- Sample 2D and 3D projects.
+- Technical documentation.
+- Automated tests.
+- Verified build artifacts.
+FINAL VISION:
+
+SALIM UNIVERSAL GAME STUDIO
+
+ONE APPLICATION.
+ALL GAME DIMENSIONS.
+ALL MAJOR GAME GENRES.
+AI-ASSISTED DEVELOPMENT.
+SCALABLE HARDWARE.
+PROFESSIONAL GAME PRODUCTION.
+
+Build a real game development platform, not a demonstration or a collection of disconnected interfaces.
+
+
+
+
+91. اقتراحات إضافية لتطوير المنصة
+أرى أن هناك ثلاثة اتجاهات يمكن أن تمنح المشروع قيمة كبيرة مستقبلاً:
+
+
+AI World Generator
+
+إنشاء عالم لعبة كامل انطلاقاً من وصف نصي، مع تقسيمه إلى مناطق ومراحل وشخصيات وأهداف.
+
+
+
+
+Universal Asset Marketplace
+
+مكتبة للأصول والشخصيات والنماذج والمؤثرات الصوتية والقوالب القابلة لإعادة الاستخدام، مع احترام التراخيص.
+
+
+
+
+Prompt-to-Playable-Game
+
+يكتب المستخدم وصف اللعبة، فتقوم المنصة بإنشاء نموذج قابل للعب، ثم يستطيع تعديله بصرياً أو برمجياً.

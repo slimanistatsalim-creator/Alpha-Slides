@@ -79,6 +79,13 @@ const GREEK_MAP: Record<string, string> = {
   quad: '  ',
   cdotp: '·',
   ldots: '…',
+  dots: '…',
+  mid: '|',
+  vartheta: 'ϑ',
+  varphi: 'ϕ',
+  ell: 'ℓ',
+  hbar: 'ℏ',
+  prime: '′',
 };
 
 const SUPERSCRIPTS: Record<string, string> = {
@@ -103,6 +110,7 @@ const SUPERSCRIPTS: Record<string, string> = {
   k: 'ᵏ',
   x: 'ˣ',
   t: 'ᵗ',
+  '*': '⁎',
 };
 
 const SUBSCRIPTS: Record<string, string> = {
@@ -118,6 +126,9 @@ const SUBSCRIPTS: Record<string, string> = {
   '9': '₉',
   '+': '₊',
   '-': '₋',
+  '=': '₌',
+  '(': '₍',
+  ')': '₎',
   i: 'ᵢ',
   j: 'ⱼ',
   k: 'ₖ',
@@ -131,6 +142,17 @@ const SUBSCRIPTS: Record<string, string> = {
   a: 'ₐ',
   e: 'ₑ',
   o: 'ₒ',
+  u: 'ᵤ',
+  v: 'ᵥ',
+  h: 'ₕ',
+  l: 'ₗ',
+  b: 'b',
+  w: 'w',
+  y: 'y',
+  c: 'c',
+  d: 'd',
+  f: 'f',
+  g: 'g',
 };
 
 function mapChars(str: string, table: Record<string, string>): string {
@@ -144,15 +166,19 @@ function mapChars(str: string, table: Record<string, string>): string {
 export function formatLatexToUnicode(input: string): string {
   let out = input.trim();
 
+  // Spacing tokens
+  out = out.replace(/\\[,;:!]/g, ' ');
+
   // Nested/simple fractions: run twice so simple nested fractions resolve
   for (let i = 0; i < 2; i++) {
     out = out.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)');
   }
   // Square roots: \sqrt{x} -> √(x)
   out = out.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
-  // Hats, bars, vectors, text
-  out = out.replace(/\\hat\{([^{}]+)\}/g, '$1\u0302');
+  // Hats, bars, tildes, vectors, text
+  out = out.replace(/\\(?:hat|widehat)\{([^{}]+)\}/g, '$1\u0302');
   out = out.replace(/\\bar\{([^{}]+)\}/g, '$1\u0304');
+  out = out.replace(/\\tilde\{([^{}]+)\}/g, '$1\u0303');
   out = out.replace(/\\vec\{([^{}]+)\}/g, '$1\u20d7');
   out = out.replace(/\\text\{([^{}]+)\}/g, '$1');
   out = out.replace(/\\mathrm\{([^{}]+)\}/g, '$1');

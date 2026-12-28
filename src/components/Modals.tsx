@@ -1,7 +1,33 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Code2, Database, Download, FolderOpen, LayoutTemplate, Maximize2, Minimize2, Trash2, X } from 'lucide-react';
+import {
+  Archive,
+  Code2,
+  Copy,
+  Database,
+  Download,
+  FileDown,
+  FileJson,
+  FileSpreadsheet,
+  FolderOpen,
+  LayoutTemplate,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Save,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { fetchJson } from '../core/apiClient';
-import { renderSlideToSvg } from '../core/exportEngine';
+import { exportPresentationAsPdf, renderSlideToSvg } from '../core/exportEngine';
+import { exportToPptx } from '../core/pptxEngine';
+import {
+  buildSafeProjectFilename,
+  makeSafeProjectId,
+  parseProjectImportFile,
+  triggerJsonDownload,
+} from '../core/projectArchive';
 import { TEMPLATES } from '../core/templates';
 import { ImageElement, Presentation, Slide, TemplateDefinition } from '../core/types';
 
@@ -181,12 +207,18 @@ export const TemplatesModal: React.FC<{
 };
 
 export const ProjectsModal: React.FC<{
+  currentPresentation: Presentation;
+  onSaveCurrent: () => Promise<void>;
   onLoadProject: (pres: Presentation) => void;
+  onNotify?: (msg: string) => void;
   onClose: () => void;
-}> = ({ onLoadProject, onClose }) => {
+}> = ({ currentPresentation, onSaveCurrent, onLoadProject, onNotify, onClose }) => {
   const [projects, setProjects] = useState<ProjectSummaryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);
 
   const loadList = async () => {
@@ -196,7 +228,7 @@ export const ProjectsModal: React.FC<{
       const data = await fetchJson<{ projects?: ProjectSummaryItem[] }>('/api/projects');
       setProjects(data.projects || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load SQLite projects');
+      setError(err instanceof Error ? err.message : 'Failed to load saved projects');
     } finally {
       setLoading(false);
     }
@@ -206,44 +238,260 @@ export const ProjectsModal: React.FC<{
     loadList();
   }, []);
 
+  const flashStatus = (msg: string) => {
+    setStatusMsg(msg);
+    onNotify?.(msg);
+  };
+
+  const fetchStoredPresentation = async (id: string): Promise<Presentation> => {
+    const data = await fetchJson<{ project?: { dataJson?: string } }>(
+      `/api/projects/${encodeURIComponent(id)}`
+    );
+    if (!data.project?.dataJson) {
+      throw new Error('Project content is empty or unavailable.');
+    }
+    return JSON.parse(data.project.dataJson) as Presentation;
+  };
+
+  const saveProjectRecord = async (pres: Presentation) => {
+    const safeId =
+      typeof pres.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(pres.id)
+        ? pres.id
+        : makeSafeProjectId('pres');
+    const normalized: Presentation = { ...pres, id: safeId, updatedAt: new Date().toISOString() };
+    await fetchJson('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: normalized.id,
+        title: normalized.title || 'Untitled Presentation',
+        aspectRatio: normalized.dimensions?.aspectRatio || '16:9',
+        themeId: normalized.theme?.id || 'slate-executive',
+        slideCount: normalized.slides?.length || 1,
+        dataJson: JSON.stringify(normalized),
+      }),
+    });
+    return normalized;
+  };
+
+  const handleSaveCurrentClick = async () => {
+    setError(null);
+    setBusyAction('save_current');
+    try {
+      await onSaveCurrent();
+      await loadList();
+      flashStatus(`تم حفظ المشروع الحالي: "${currentPresentation.title}"`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save current project');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSaveCurrentAsCopy = async () => {
+    setError(null);
+    setBusyAction('save_copy');
+    try {
+      const copy: Presentation = {
+        ...currentPresentation,
+        id: makeSafeProjectId('copy'),
+        title: `${currentPresentation.title || 'Presentation'} (نسخة)`,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveProjectRecord(copy);
+      await loadList();
+      flashStatus(`تم حفظ نسخة جديدة: "${copy.title}"`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save copy');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleExportAllProjects = async () => {
+    setError(null);
+    setBusyAction('export_all');
+    try {
+      const bundle = await fetchJson<{
+        format: string;
+        version: number;
+        exportedAt: string;
+        count: number;
+        projects: unknown[];
+      }>('/api/projects/export-all');
+      if (!bundle.count) {
+        flashStatus('لا توجد مشاريع محفوظة للتصدير بعد.');
+        return;
+      }
+      const dateTag = new Date().toISOString().slice(0, 10);
+      triggerJsonDownload(bundle, `alpha_slides_projects_backup_${dateTag}.json`);
+      flashStatus(`تم تصدير جميع المشاريع المحفوظة (${bundle.count} مشروع) في ملف احتياطي واحد.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export all projects');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleImportBackup = async (file: File) => {
+    setError(null);
+    setBusyAction('import_backup');
+    try {
+      const raw = await file.text();
+      const importedList = parseProjectImportFile(raw);
+      for (const pres of importedList) {
+        await saveProjectRecord(pres);
+      }
+      await loadList();
+      flashStatus(
+        importedList.length === 1
+          ? `تم استيراد وحفظ المشروع "${importedList[0].title}" بنجاح.`
+          : `تم استيراد وحفظ ${importedList.length} مشاريع من النسخة الاحتياطية.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to import project backup');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const openOne = async (id: string) => {
     setError(null);
+    setBusyAction(`open_${id}`);
     try {
-      const data = await fetchJson<{ project?: { dataJson?: string } }>(`/api/projects/${encodeURIComponent(id)}`);
-      if (data.project?.dataJson) {
-        onLoadProject(JSON.parse(data.project.dataJson));
-        onClose();
-      }
+      const pres = await fetchStoredPresentation(id);
+      onLoadProject(pres);
+      onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open saved project');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const duplicateOne = async (id: string) => {
+    setError(null);
+    setBusyAction(`dup_${id}`);
+    try {
+      const pres = await fetchStoredPresentation(id);
+      const copy: Presentation = {
+        ...pres,
+        id: makeSafeProjectId('copy'),
+        title: `${pres.title || 'Presentation'} (نسخة)`,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveProjectRecord(copy);
+      await loadList();
+      flashStatus(`تم إنشاء نسخة من المشروع: "${copy.title}"`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to duplicate project');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const exportOneJson = async (id: string) => {
+    setError(null);
+    setBusyAction(`json_${id}`);
+    try {
+      const pres = await fetchStoredPresentation(id);
+      triggerJsonDownload(pres, buildSafeProjectFilename(pres.title, 'rps.json'));
+      flashStatus(`تم تصدير "${pres.title}" كملف نسخة احتياطية (.rps.json).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export JSON backup');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const exportOnePptx = async (id: string) => {
+    setError(null);
+    setBusyAction(`pptx_${id}`);
+    try {
+      const pres = await fetchStoredPresentation(id);
+      const bytes = await exportToPptx(pres);
+      const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
+        type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = buildSafeProjectFilename(pres.title, 'pptx');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      flashStatus(`تم تصدير "${pres.title}" بصيغة PowerPoint (.pptx).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export PPTX');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const exportOnePdf = async (id: string) => {
+    setError(null);
+    setBusyAction(`pdf_${id}`);
+    try {
+      const pres = await fetchStoredPresentation(id);
+      await exportPresentationAsPdf(pres, {
+        slides: pres.slides,
+        includeNotes: true,
+        filename: buildSafeProjectFilename(pres.title, 'pdf'),
+      });
+      flashStatus(`تم تصدير "${pres.title}" بصيغة PDF.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export PDF');
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const deleteOne = async (id: string) => {
     setError(null);
+    setBusyAction(`del_${id}`);
     try {
       await fetchJson(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      loadList();
+      await loadList();
+      flashStatus('تم حذف المشروع من القائمة المحفوظة.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete saved project');
+    } finally {
+      setBusyAction(null);
     }
   };
+
+  const filteredProjects = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.aspectRatio.toLowerCase().includes(q) ||
+        p.themeId.toLowerCase().includes(q)
+    );
+  }, [projects, searchQuery]);
 
   return (
     <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs ${maximized ? 'p-2' : 'p-4'}`}>
       <div
         className={`w-full rounded-[28px] bg-[#faf9f9] dark:bg-slate-900 elevation-pill flex flex-col transition-all overflow-hidden ${
-          maximized ? 'max-w-none h-[96vh]' : 'max-w-2xl max-h-[80vh]'
+          maximized ? 'max-w-none h-[96vh]' : 'max-w-3xl max-h-[84vh]'
         }`}
       >
-        <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-slate-900">
-          <div className="flex items-center gap-2.5">
-            <Database className="w-4 h-4 text-[#0b57d0] dark:text-sky-400" />
-            <h2 className="text-[18px] font-light text-[#1f1f1f] dark:text-white">
-              Saved Presentations (Local SQLite)
-            </h2>
+        <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Database className="w-4 h-4 text-[#0b57d0] dark:text-sky-400 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-[17px] font-medium text-[#1f1f1f] dark:text-white truncate">
+                المشاريع المحفوظة والتصدير · Saved Projects
+              </h2>
+              <p className="text-[11px] text-[#737373] dark:text-slate-400">
+                حفظ، استرجاع، نسخ احتياطي وتصدير مباشر لأي مشروع سابق (.pptx / PDF / .json)
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={() => setMaximized((m) => !m)}
               className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#737373] hover:text-black hover:bg-[#f2f0f0] dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
@@ -260,42 +508,165 @@ export const ProjectsModal: React.FC<{
           </div>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-2.5 text-xs">
-          {loading && <div className="text-[#737373]">Loading saved projects...</div>}
-          {error && <div className="text-rose-600">{error}</div>}
-          {!loading && projects.length === 0 && (
-            <div className="py-8 text-center text-[#737373]">
-              No projects saved to SQLite yet. Click Save in the top toolbar to store your current deck.
+        {/* Toolbar: Save Current, Save Copy, Export All, Import Backup & Search */}
+        <div className="px-5 py-3 bg-white/80 dark:bg-slate-900/80 border-b border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSaveCurrentClick()}
+              disabled={busyAction !== null}
+              className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-[#0b57d0] hover:bg-[#0947ad] disabled:opacity-60 text-white font-semibold transition-colors"
+            >
+              {busyAction === 'save_current' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              <span>حفظ المشروع الحالي</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSaveCurrentAsCopy()}
+              disabled={busyAction !== null}
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1f1f1f] dark:text-slate-100 font-medium disabled:opacity-60 transition-colors"
+            >
+              {busyAction === 'save_copy' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>حفظ نسخة جديدة</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleExportAllProjects()}
+              disabled={busyAction !== null || projects.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-semibold disabled:opacity-50 transition-colors"
+            >
+              {busyAction === 'export_all' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Archive className="w-3.5 h-3.5" />}
+              <span>تصدير الكل ({projects.length})</span>
+            </button>
+
+            <label className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#1f1f1f] dark:text-slate-100 font-medium cursor-pointer transition-colors">
+              {busyAction === 'import_backup' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+              <span>استيراد نسخة (.json)</span>
+              <input
+                type="file"
+                accept=".json,.rps.json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportBackup(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ابحث باسم المشروع أو النسبة أو القالب... / Search saved projects..."
+              className="w-full pl-9 pr-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs text-[#1f1f1f] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0b57d0]/30"
+            />
+          </div>
+        </div>
+
+        <div className="p-5 overflow-y-auto space-y-2.5 text-xs flex-1">
+          {statusMsg && (
+            <div className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200">
+              {statusMsg}
             </div>
           )}
-          {projects.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center justify-between p-3.5 rounded-[20px] bg-white dark:bg-slate-800/70 elevation-card hover:bg-[#f2f0f0]/60 dark:hover:bg-slate-800 transition-colors"
-            >
-              <div className="min-w-0">
-                <div className="font-medium text-[#1f1f1f] dark:text-white truncate">{p.title}</div>
-                <div className="text-[#737373] dark:text-slate-400 mt-0.5 tabular-nums">
-                  {p.slideCount} slides · {p.aspectRatio} · Updated {new Date(p.updatedAt).toLocaleString()}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => openOne(p.id)}
-                  className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black font-medium transition-colors"
-                >
-                  <FolderOpen className="w-3.5 h-3.5" /> Open
-                </button>
-                <button
-                  onClick={() => deleteOne(p.id)}
-                  className="p-2 rounded-full text-[#737373] hover:text-rose-600 hover:bg-[#f2f0f0]"
-                  title="Delete project"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+          {error && (
+            <div className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200">
+              {error}
+            </div>
+          )}
+          {loading && <div className="text-[#737373] py-6 text-center">جارٍ تحميل المشاريع المحفوظة...</div>}
+          {!loading && filteredProjects.length === 0 && (
+            <div className="py-10 text-center text-[#737373] space-y-2">
+              <div>
+                {searchQuery
+                  ? 'لا توجد مشاريع مطابقة للبحث.'
+                  : 'لا توجد مشاريع محفوظة بعد. اضغط «حفظ المشروع الحالي» لحفظ عرضك أو استورد نسخة (.json).'}
               </div>
             </div>
-          ))}
+          )}
+          {filteredProjects.map((p) => {
+            const isCurrent = p.id === currentPresentation.id;
+            return (
+              <div
+                key={p.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-[20px] bg-white dark:bg-slate-800/70 elevation-card hover:bg-[#f2f0f0]/60 dark:hover:bg-slate-800 transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#1f1f1f] dark:text-white truncate">{p.title}</span>
+                    {isCurrent && (
+                      <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/50 text-[#0b57d0] dark:text-sky-300 text-[10px] font-bold shrink-0">
+                        الحالي
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[#737373] dark:text-slate-400 mt-0.5 tabular-nums text-[11px]">
+                    {p.slideCount} slides · {p.aspectRatio} · Updated {new Date(p.updatedAt).toLocaleString()}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    onClick={() => void openOne(p.id)}
+                    disabled={busyAction !== null}
+                    className="inline-flex items-center gap-1 px-3 h-7 rounded-full bg-[#9dd2ff] hover:bg-[#8bc8fc] text-black font-semibold transition-colors disabled:opacity-60"
+                    title="فتح المشروع"
+                  >
+                    {busyAction === `open_${p.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <FolderOpen className="w-3 h-3" />}
+                    <span>فتح</span>
+                  </button>
+                  <button
+                    onClick={() => void exportOnePptx(p.id)}
+                    disabled={busyAction !== null}
+                    className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/30 hover:bg-orange-100 text-orange-800 dark:text-orange-200 font-semibold transition-colors disabled:opacity-60"
+                    title="تصدير بصيغة PowerPoint (.pptx)"
+                  >
+                    {busyAction === `pptx_${p.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileSpreadsheet className="w-3 h-3" />}
+                    <span>PPTX</span>
+                  </button>
+                  <button
+                    onClick={() => void exportOnePdf(p.id)}
+                    disabled={busyAction !== null}
+                    className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-800 dark:text-rose-200 font-semibold transition-colors disabled:opacity-60"
+                    title="تصدير بصيغة PDF"
+                  >
+                    {busyAction === `pdf_${p.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileDown className="w-3 h-3" />}
+                    <span>PDF</span>
+                  </button>
+                  <button
+                    onClick={() => void exportOneJson(p.id)}
+                    disabled={busyAction !== null}
+                    className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-semibold transition-colors disabled:opacity-60"
+                    title="تصدير نسخة احتياطية (.rps.json)"
+                  >
+                    {busyAction === `json_${p.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileJson className="w-3 h-3" />}
+                    <span>JSON</span>
+                  </button>
+                  <button
+                    onClick={() => void duplicateOne(p.id)}
+                    disabled={busyAction !== null}
+                    className="p-1.5 rounded-full text-[#737373] hover:text-[#0b57d0] hover:bg-[#f2f0f0] dark:hover:bg-slate-700 disabled:opacity-60"
+                    title="إنشاء نسخة"
+                  >
+                    {busyAction === `dup_${p.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Copy className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    onClick={() => void deleteOne(p.id)}
+                    disabled={busyAction !== null}
+                    className="p-1.5 rounded-full text-[#737373] hover:text-rose-600 hover:bg-[#f2f0f0] dark:hover:bg-slate-700 disabled:opacity-60"
+                    title="حذف المشروع"
+                  >
+                    {busyAction === `del_${p.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
